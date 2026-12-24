@@ -156,7 +156,7 @@ budget-aware-agentic-sobriety/
 ├── benchmarks.py            # Unified runner for Suites 1 (synthetic), 2 (FRED), and 3 (LLM traces)
 ├── test_controller.py       # 8-test zero-dependency unittest suite (causality, budget, hysteresis)
 ├── TECHNICAL_NOTE.md        # Full technical note (Markdown)
-├── technical_note.pdf       # Full technical note (PDF)
+├── TECHNICAL_NOTE.pdf       # Full technical note (PDF)
 ├── requirements.txt         # Zero external dependencies (Python >= 3.10 stdlib only)
 ├── LICENSE                  # Apache-2.0
 └── data/
