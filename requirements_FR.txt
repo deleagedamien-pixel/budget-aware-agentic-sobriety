@@ -1,0 +1,2 @@
+# Aucune dépendance externe requise.
+# Fonctionne avec Python >= 3.10 standard uniquement (bibliothèque standard).
