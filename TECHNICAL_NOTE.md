@@ -1,4 +1,5 @@
 # Technical Note: Budget-Aware Agentic Sobriety
+> Version française : [TECHNICAL_NOTE_FR.md](TECHNICAL_NOTE_FR.md)
 
 **Lazy Orthogonal Gating, Fixed-Anchor Drift Detection, and Configurable Reserve Abstention under Finite Resources**
 
