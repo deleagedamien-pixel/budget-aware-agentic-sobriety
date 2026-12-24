@@ -1,4 +1,5 @@
 # Budget-Aware Agentic Sobriety
+> Version française : [README_FR.md](README_FR.md)
 
 **Lazy Orthogonal Gating, Fixed-Anchor Drift Detection, and Configurable Reserve Abstention under Finite Resources**
 
