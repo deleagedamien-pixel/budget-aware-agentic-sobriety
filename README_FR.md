@@ -1,4 +1,5 @@
 # Sobriété Agentique sous Contrainte Budgétaire
+> English version : [README.md](README.md)
 
 **Filtrage Orthogonal Paresseux (*Lazy Gating*), Détection de Dérive à Ancre Fixe et Abstention à Réserve Configurable sous Ressources Finies**
 
