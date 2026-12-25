@@ -1,5 +1,4 @@
 # Note Technique : Sobriété Agentique sous Contrainte Budgétaire
-> English version : [TECHNICAL_NOTE.md](TECHNICAL_NOTE.md)
 
 **Filtrage Orthogonal Paresseux, Détection de Dérive à Ancre Fixe et Abstention à Réserve Configurable sous Ressources Finies**
 
