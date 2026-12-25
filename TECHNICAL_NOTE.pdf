@@ -4,7 +4,7 @@
 << /Type /Catalog /Pages 2 0 R >>
 endobj
 2 0 obj
-<< /Type /Pages /Kids [9 0 R 11 0 R] /Count 2 >>
+<< /Type /Pages /Count 3 /Kids [7 0 R 9 0 R 11 0 R] >>
 endobj
 3 0 obj
 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
@@ -13,284 +13,161 @@ endobj
 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
 endobj
 5 0 obj
-<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Oblique /Encoding /WinAnsiEncoding >>
+<< /Length 6485 >>
+stream
+BT /F2 15 Tf 0.08 0.16 0.32 rg 1 0 0 1 50 792 Tm (Technical Note: Budget-Aware Agentic Sobriety \(v3\)) Tj ET
+BT /F2 9 Tf 0.05 0.28 0.68 rg 1 0 0 1 50 772 Tm (Version francaise \(PDF\) -> TECHNICAL_NOTE_FR.pdf \(cliquez ici\)) Tj ET
+0.05 0.28 0.68 RG 0.6 w 50 770 m 351 770 l S
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 742 Tm (Lazy Orthogonal Gating, Bounded Fixed-Anchor Drift Detection, and Guaranteed Reserve) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 729 Tm (Abstention under Finite Resources) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 710 Tm (Author: Damien D\351l\351age \(deleagedamien@gmail.com\)) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 697 Tm (Date: December 2026 | License: Apache-2.0) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 684 Tm (Code: sobriety_controller.py, example_agent.py, benchmarks.py, test_controller.py \(Python) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 671 Tm (>= 3.10 stdlib only\)) Tj ET
+BT /F1 8 Tf 0.55 0.55 0.55 rg 1 0 0 1 50 652 Tm (--------------------------------------------------------------------------------------------) Tj ET
+BT /F2 12 Tf 0.08 0.16 0.32 rg 1 0 0 1 50 632 Tm (1. Problem Formulation) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 610 Tm (Consider a discrete-time sequential decision agent executing over horizon t = 0, ..., T-1) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 597 Tm (with a finite resource envelope B_0 > 0 \(compute, tokens, or energy\). Executing an action) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 584 Tm (costs c_act > 0 and yields reward g_t > 0 if safe, or incurs an asymmetric Type-II utility) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 571 Tm (penalty C_II >> C_I plus a remediation budget loss b_crash > 0 on critical failure.) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 558 Tm (Abstaining or halting incurs a reversible Type-I penalty C_I.) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 539 Tm (The agent reads a cheap primary probe s_prim,t in [0, 1] \(cost c_probe\) and may invoke an) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 526 Tm (expensive orthogonal verifier s_orth,t in [0, 1] \(cost c_orth >> c_probe\). Under finite) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 513 Tm (B_0, three coupled failure modes arise: \(1\) over-monitoring drain from unconditional) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 500 Tm (auditing, \(2\) drift absorption under sliding EWMA anchors, and \(3\) unbuffered budget) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 487 Tm (depletion leaving zero safety margin for shutdown or handoff.) Tj ET
+BT /F1 8 Tf 0.55 0.55 0.55 rg 1 0 0 1 50 468 Tm (--------------------------------------------------------------------------------------------) Tj ET
+BT /F2 12 Tf 0.08 0.16 0.32 rg 1 0 0 1 50 448 Tm (2. Three-Invariant Controller & Operating-Envelope Pre-Screen) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 426 Tm (SobrietyController enforces three composable invariants under strict non-negative budget) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 413 Tm (accounting \(B_t >= 0\):) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 394 Tm (1. Alert-Aware Lazy Reflexive Gating: when use_orthogonal_verifier=True and) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 381 Tm (lazy_gating=True, s_orth is invoked in nominal mode iff s_prim > trigger_sp, S_t > 0.65 *) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 368 Tm (h, or on heartbeat \(t mod H == 0, H = 6\). During active alert, audits are suppressed while) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 355 Tm (s_prim > trigger_sp and triggered only on heartbeat or when s_prim <= trigger_sp to) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 342 Tm (confirm recovery. Fused signal: z_t = \(1 - w\) * s_prim + w * s_orth \(w = 0.70\) when) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 329 Tm (audited, else z_t = s_prim.) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 316 Tm (2. Bounded Fixed-Anchor CUSUM \(Anti-Windup\) + 2-Step Hysteresis: given a fixed anchor) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 303 Tm (mu_ref calibrated strictly on a held-out calibration split, S_t = min\(cusum_max, max\(0,) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 290 Tm (S_{t-1} + z_t - mu_ref\)\) \(default cusum_max = cusum_hi, with decay 0.08 on abstention\).) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 277 Tm (Alert engages if S_t >= cusum_hi or z_t >= mu_ref + sig_hi_delta and clears after) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 264 Tm (hyst_steps = 2 consecutive calm steps \(S_t <= 0.45 * cusum_hi and z_t < mu_ref -) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 251 Tm (sig_lo_delta\). Capping S_t prevents integrator windup during prolonged crises.) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 238 Tm (3. Guaranteed Reserve Floor & Terminal HALT: with reserve_ratio > 0, decide\(\) halts) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 225 Tm (cleanly \(Action.HALT, reliable=False, zero subsequent spend until reset\(\)\) if an ABSTAIN) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 212 Tm (step would cross B_res = reserve_ratio * B_0 OR if an ACT step plus its worst-case) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 199 Tm (declared remediation loss \(max_crash_budget_hit\) would cross B_res. Thus any bounded crash) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 186 Tm (\(b_crash <= max_crash_budget_hit\) mathematically preserves B_res. If an unmodeled crash) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 173 Tm (exceeds max_crash_budget_hit, record_outcome\(\) records the true loss, flags) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 160 Tm (reserve_breached = True, and halts.) Tj ET
+BT /F2 10 Tf 0.15 0.22 0.36 rg 1 0 0 1 50 141 Tm (Operating-Envelope Pre-Screen & Calibration Utilities) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 127 Tm (screen_operating_envelope\(auroc_prim, error_corr, has_temporal_drift\) evaluates) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 114 Tm (calibration-split diagnostics and exposes .controller_flags\(\) \(use_orthogonal_verifier,) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 101 Tm (lazy_gating, use_temporal_cusum\):) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 88 Tm (- error_corr >= 0.50 -> disables external orthogonal auditing) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 75 Tm (  \(use_orthogonal_verifier=False, lazy_gating_allowed=False\).) Tj ET
+BT /F1 8 Tf 0.45 0.45 0.45 rg 1 0 0 1 50 28 Tm (Budget-Aware Agentic Sobriety v3 -- Page 1/3) Tj ET
+endstream
 endobj
 6 0 obj
-<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>
+<< /Type /Annot /Subtype /Link /Rect [50.0 769.0 351.0 783.0] /Border [0 0 0] /A << /S /URI /URI ([https://github.com/deleagedamien-pixel/budget-aware-agentic-sobriety](https://github.com/deleagedamien-pixel/budget-aware-agentic-sobriety)/blob/main/TECHNICAL_NOTE_FR.pdf) >> >>
 endobj
 7 0 obj
-<< /Type /Font /Subtype /Type1 /BaseFont /Courier-Bold /Encoding /WinAnsiEncoding >>
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 5 0 R /Annots [6 0 R] >>
 endobj
 8 0 obj
-<< /Length 7904 >>
+<< /Length 6893 >>
 stream
-0.12 0.16 0.23 rg
-46.00 788.89 503.28 3.0 re f
-0.07 0.09 0.15 rg
-BT /F2 14.5 Tf 46.00 773.89 Td (Budget-Aware Agentic Sobriety: Lazy Orthogonal Gating, Fixed-) Tj ET
-0.07 0.09 0.15 rg
-BT /F2 14.5 Tf 46.00 755.89 Td (Anchor Drift Detection, and Configurable Reserve Abstention) Tj ET
-0.28 0.33 0.40 rg
-BT /F3 10 Tf 46.00 737.89 Td (A zero-dependency controller and empirical operating-envelope audit across) Tj ET
-0.28 0.33 0.40 rg
-BT /F3 10 Tf 46.00 724.39 Td (synthetic, macroeconomic/financial, and real LLM benchmarks) Tj ET
-0.30 0.34 0.40 rg
-BT /F1 8.8 Tf 46.00 706.89 Td (Author: Damien D\351l\351age   |   Date: December 2026   |   License: Apache-2.0) Tj ET
-0.30 0.34 0.40 rg
-BT /F1 8.8 Tf 46.00 694.89 Td (Contact: deleagedamien@gmail.com \(French preferred\)   |   Runtime: Python >= 3.10 stdlib only) Tj ET
-0.80 0.83 0.87 RG 0.6 w
-46.00 685.89 m 549.28 685.89 l S
-0 0 0 rg
-0.10 0.14 0.22 rg
-BT /F2 11.2 Tf 46.00 666.89 Td (1. Problem Statement & Core Architecture) Tj ET
-0.78 0.82 0.88 RG 0.5 w
-46.00 663.39 m 549.28 663.39 l S
-0 0 0 rg
-0.12 0.14 0.18 rg
-BT /F1 9.3 Tf 46.00 650.89 Td (Sequential decision agents operating under finite compute, token, or energy budgets B0 fail) Tj ET
-0.12 0.14 0.18 rg
-BT /F1 9.3 Tf 46.00 638.29 Td (due to three coupled mechanisms: \(i\) continuous orthogonal self-monitoring drains action) Tj ET
-0.12 0.14 0.18 rg
-BT /F1 9.3 Tf 46.00 625.69 Td (capacity; \(ii\) sliding-window baselines \(EWMA\) silently absorb slow distribution drift into) Tj ET
-0.12 0.14 0.18 rg
-BT /F1 9.3 Tf 46.00 613.09 Td (the nominal reference; and \(iii\) acting until zero budget leaves no safety floor under) Tj ET
-0.12 0.14 0.18 rg
-BT /F1 9.3 Tf 46.00 600.49 Td (asymmetric Type-II failure costs \(C_II >> C_I\).) Tj ET
-0.12 0.16 0.23 rg
-BT /F2 9.2 Tf 48.00 583.89 Td (*) Tj ET
-0.12 0.14 0.18 rg
-BT /F1 9.1 Tf 56.00 583.89 Td (Invariant 1 -- Alert-Aware Lazy Gating: Invokes expensive orthogonal verification) Tj ET
-0.12 0.14 0.18 rg
-BT /F1 9.1 Tf 56.00 571.69 Td (\(s_orth\) only on primary anomaly spikes \(s_prim > tau\), CUSUM accumulation, or periodic) Tj ET
-0.12 0.14 0.18 rg
-BT /F1 9.1 Tf 56.00 559.49 Td (heartbeats \(every 6 steps\). During active alert, expensive audits are skipped while) Tj ET
-0.12 0.14 0.18 rg
-BT /F1 9.1 Tf 56.00 547.29 Td (s_prim remains elevated and triggered only on heartbeat or recovery checks.) Tj ET
-0.12 0.16 0.23 rg
-BT /F2 9.2 Tf 48.00 532.59 Td (*) Tj ET
-0.12 0.14 0.18 rg
-BT /F1 9.1 Tf 56.00 532.59 Td (Invariant 2 -- Fixed-Anchor CUSUM + 2-Step Hysteresis: Accumulates upward shifts) Tj ET
-0.12 0.14 0.18 rg
-BT /F1 9.1 Tf 56.00 520.39 Td (relative to a non-adaptive reference mu_ref calibrated strictly on a held-out prefix,) Tj ET
-0.12 0.14 0.18 rg
-BT /F1 9.1 Tf 56.00 508.19 Td (combined with strictly causal shifted scale estimators \(sigma_t, zero bfill\) and 2-step) Tj ET
-0.12 0.14 0.18 rg
-BT /F1 9.1 Tf 56.00 495.99 Td (calm confirmation before resuming action.) Tj ET
-0.12 0.16 0.23 rg
-BT /F2 9.2 Tf 48.00 481.29 Td (*) Tj ET
-0.12 0.14 0.18 rg
-BT /F1 9.1 Tf 56.00 481.29 Td (Invariant 3 -- Configurable Reserve Floor & Clean Terminal HALT: Protects reserve_ratio) Tj ET
-0.12 0.14 0.18 rg
-BT /F1 9.1 Tf 56.00 469.09 Td (* B0 \(0% for utility maximization; 20% for an 80/20 safety floor\) with explicit) Tj ET
-0.12 0.14 0.18 rg
-BT /F1 9.1 Tf 56.00 456.89 Td (Action.HALT \(reliable=False\) and zero post-halt resource expenditure \(strict non-) Tj ET
-0.12 0.14 0.18 rg
-BT /F1 9.1 Tf 56.00 444.69 Td (negative budget invariant\).) Tj ET
-0.12 0.16 0.23 rg
-BT /F2 9.2 Tf 48.00 429.99 Td (*) Tj ET
-0.12 0.14 0.18 rg
-BT /F1 9.1 Tf 56.00 429.99 Td (Operating-Envelope Pre-Screen \(screen_operating_envelope\): Empirical calibration-split) Tj ET
-0.12 0.14 0.18 rg
-BT /F1 9.1 Tf 56.00 417.79 Td (gate requiring AUROC\(s_prim\) >= 0.70 to safely enable lazy gating, and verifier error) Tj ET
-0.12 0.14 0.18 rg
-BT /F1 9.1 Tf 56.00 405.59 Td (correlation rho_hat < 0.50 for orthogonal LLM auditing to add leverage over primary) Tj ET
-0.12 0.14 0.18 rg
-BT /F1 9.1 Tf 56.00 393.39 Td (thresholding.) Tj ET
-0.10 0.14 0.22 rg
-BT /F2 11.2 Tf 46.00 372.69 Td (2. Methodological Controls) Tj ET
-0.78 0.82 0.88 RG 0.5 w
-46.00 369.19 m 549.28 369.19 l S
-0 0 0 rg
-0.12 0.14 0.18 rg
-BT /F1 9.3 Tf 46.00 356.69 Td (All three suites enforce identical sensor pricing \(c_probe = 0.003, c_orth = 0.08\) for every) Tj ET
-0.12 0.14 0.18 rg
-BT /F1 9.3 Tf 46.00 344.09 Td (policy, information parity \(full-monitoring baseline B4 receives the exact same fused signal) Tj ET
-0.12 0.14 0.18 rg
-BT /F1 9.3 Tf 46.00 331.49 Td (as the controller\), clean terminal HALT \(Min Final_Budget = 0.0000 asserted across all runs\),) Tj ET
-0.12 0.14 0.18 rg
-BT /F1 9.3 Tf 46.00 318.89 Td (strict calibration/test separation under a shared utility objective, zero future leakage) Tj ET
-0.12 0.14 0.18 rg
-BT /F1 9.3 Tf 46.00 306.29 Td (verified by future-mutation unit tests, and three ceteris-paribus ablations \(No Reserve, No) Tj ET
-0.12 0.14 0.18 rg
-BT /F1 9.3 Tf 46.00 293.69 Td (Lazy Gating, EWMA Anchor\).) Tj ET
-0.10 0.14 0.22 rg
-BT /F2 11.2 Tf 46.00 271.09 Td (3. Suite 1 -- Stratified Synthetic Benchmark \(200 Unseen OOS Episodes\)) Tj ET
-0.78 0.82 0.88 RG 0.5 w
-46.00 267.59 m 549.28 267.59 l S
-0 0 0 rg
-0.92 0.94 0.97 rg
-46.00 252.09 503.28 13.0 re f
-0.10 0.14 0.22 rg
-BT /F5 7.4 Tf 50.00 255.09 Td (Policy                       |   Util |   Std | Cov% |  Err | Err% | Ovh% | Aud% | Budg | Safe% | Res%) Tj ET
-0.12 0.14 0.18 rg
-BT /F4 7.4 Tf 50.00 241.59 Td (Abl_No_Reserve_80_20 \(0%\)    | 110.31 | 35.72 | 56.7 | 0.03 | 0.04 | 4.13 | 28.7 | 20.2 | 100.0 |  50.0) Tj ET
-0.975 0.98 0.99 rg
-46.00 228.49 503.28 10.60 re f
-0.12 0.14 0.18 rg
-BT /F4 7.4 Tf 50.00 230.99 Td (B4_Fair_Full_CUSUM_EWMA      | 103.89 | 38.51 | 61.5 | 0.97 | 1.32 | 9.38 | 75.7 |  6.6 |  79.5 |  22.0) Tj ET
-0.12 0.14 0.18 rg
-BT /F4 7.4 Tf 50.00 220.39 Td (B1_Calibrated_Primary_Thresh | 102.09 | 49.22 | 60.3 | 0.91 | 1.26 | 0.45 |  0.0 | 15.0 |  85.0 |  38.0) Tj ET
-0.975 0.98 0.99 rg
-46.00 207.29 503.28 10.60 re f
-0.12 0.14 0.18 rg
-BT /F4 7.4 Tf 50.00 209.79 Td (3_Invariants_Full \(20%\)      |  93.21 | 19.56 | 49.6 | 0.03 | 0.04 | 4.22 | 25.5 | 29.7 | 100.0 | 100.0) Tj ET
-0.12 0.14 0.18 rg
-BT /F4 7.4 Tf 50.00 199.19 Td (Abl_EWMA_Anchor \(20%\)        |  90.76 | 24.63 | 53.4 | 0.62 | 0.98 | 3.84 | 25.2 | 22.9 |  94.0 |  89.5) Tj ET
-0.975 0.98 0.99 rg
-46.00 186.09 503.28 10.60 re f
-0.12 0.14 0.18 rg
-BT /F4 7.4 Tf 50.00 188.59 Td (Abl_No_Lazy_Gating \(20%\)     |  90.20 | 17.40 | 48.4 | 0.02 | 0.03 |12.13 | 77.1 | 26.5 | 100.0 | 100.0) Tj ET
-0.12 0.14 0.18 rg
-BT /F4 7.4 Tf 50.00 177.99 Td (B2_Fixed_Duty_Cycle          |  37.26 |111.68 | 59.4 | 4.21 | 5.92 | 0.00 |  0.0 |  3.8 |  50.0 |   0.0) Tj ET
-0.975 0.98 0.99 rg
-46.00 164.89 503.28 10.60 re f
-0.12 0.14 0.18 rg
-BT /F4 7.4 Tf 50.00 167.39 Td (B3_Random_Abstention         |  20.21 |112.06 | 55.4 | 4.50 | 6.77 | 0.00 |  0.0 |  7.7 |  50.0 |  19.0) Tj ET
-0.82 0.85 0.89 RG 0.4 w
-46.00 162.79 m 549.28 162.79 l S
-0.12 0.14 0.18 rg
-BT /F3 8.3 Tf 46.00 153.79 Td (At 0% reserve, Fixed-Anchor + Lazy dominates B4 & B1 in utility and safety \(32x fewer errors;) Tj ET
-0.12 0.14 0.18 rg
-BT /F3 8.3 Tf 46.00 141.19 Td (100% vs 22% safe on Slow_Drift\). Lazy gating cuts audits by 67% \(Ovh 2.11% nominal, 4.22%) Tj ET
-0.12 0.14 0.18 rg
-BT /F3 8.3 Tf 46.00 128.59 Td (global\). At 20% reserve, -17.10 utility points purchase 100% reserve preservation and nearly) Tj ET
-0.12 0.14 0.18 rg
-BT /F3 8.3 Tf 46.00 115.99 Td (half the variance.) Tj ET
-0.10 0.14 0.22 rg
-BT /F2 11.2 Tf 46.00 93.39 Td (4. Suite 2 -- Real Multi-Scale Non-Stationary Series \(FRED, 40/60 Split\)) Tj ET
-0.78 0.82 0.88 RG 0.5 w
-46.00 89.89 m 549.28 89.89 l S
-0 0 0 rg
-0.82 0.84 0.87 RG 0.4 w
-46.00 38.00 m 549.28 38.00 l S
-0.45 0.48 0.52 rg
-BT /F1 8 Tf 46.00 26.00 Td (Budget-Aware Agentic Sobriety -- Damien Deleage \(Apache-2.0\)   |   Page 1 / 2) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 792 Tm (- auroc_prim < 0.70 and error_corr < 0.50 -> enables full orthogonal auditing) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 779 Tm (  \(use_orthogonal_verifier=True, lazy_gating_allowed=False\).) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 766 Tm (- not has_temporal_drift -> disables CUSUM/hysteresis \(use_temporal_cusum=False\).) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 753 Tm (llm_risk_signals\(\) and calibrate_controller\(\) expose black-box signal extraction and) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 740 Tm (automated calibration directly in sobriety_controller.py.) Tj ET
+BT /F1 8 Tf 0.55 0.55 0.55 rg 1 0 0 1 50 721 Tm (--------------------------------------------------------------------------------------------) Tj ET
+BT /F2 12 Tf 0.08 0.16 0.32 rg 1 0 0 1 50 701 Tm (3. Experimental Protocol & Verification) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 679 Tm (All results reproduce via python benchmarks.py --suite all --data-dir ./data and 13) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 666 Tm (automated unit tests \(python -m unittest discover -v\), including adversarial tests for) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 653 Tm (reserve preservation under crashes/abstention, CUSUM anti-windup after 30 high-risk steps,) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 640 Tm (end-to-end correlated-verifier shutdown, and zero future leakage via future-mutation) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 627 Tm (tests. Every suite compares policies at equal reserve levels \(0% vs. 0% and 20% vs. 20%,) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 614 Tm (with B1_With_Reserve_20 and B4_With_Reserve_20\), with bounded CUSUM parity and 0 reserve) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 601 Tm (breaches globally.) Tj ET
+BT /F1 8 Tf 0.55 0.55 0.55 rg 1 0 0 1 50 582 Tm (--------------------------------------------------------------------------------------------) Tj ET
+BT /F2 12 Tf 0.08 0.16 0.32 rg 1 0 0 1 50 562 Tm (4. Out-of-Sample Quantitative Results \(v3\)) Tj ET
+BT /F2 10 Tf 0.15 0.22 0.36 rg 1 0 0 1 50 540 Tm (4.1 Suite 1: Stratified Synthetic Benchmark \(200 unseen episodes\)) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 526 Tm (Budget 95.0, C_I = 0.25, C_II = 18.0, b_crash = 4.0.) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 513 Tm (- 0% reserve: Abl_No_Reserve_80_20 ranks #1 \(110.35, 0.04% err, 100.0% safe\) vs. B1) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 500 Tm (  \(102.09, 1.26% err, 85.0% safe\), B4 \(87.01, 2.75% err, 57.0% safe\), B0 \(86.28, 53.5%) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 487 Tm (  safe\).) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 474 Tm (- 20% reserve \(100% preserved\): 3_Invariants_Full ranks #1 \(88.58, Std 15.56, 0.04% err,) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 461 Tm (  24.8% aud, 100.0% safe\) ahead of Abl_No_Lazy_Gating \(85.46, 75.6% aud\),) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 448 Tm (  B1_With_Reserve_20 \(85.33, 1.09% err, 90.5% safe\), B4_With_Reserve_20 \(82.48, 1.09%) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 435 Tm (  err, 54.6% aud\), and Abl_EWMA_Anchor \(82.19, 1.44% err\).) Tj ET
+BT /F2 10 Tf 0.15 0.22 0.36 rg 1 0 0 1 50 416 Tm (4.2 Suite 2: Real Multi-Scale Series \(FRED, 40% Cal / 60% OOS\)) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 402 Tm (Strictly lagged t-1 -> t features on static revised FRED CSVs \(not ALFRED real-time) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 389 Tm (vintages\):) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 376 Tm (- R3 Financial Weekly \(T = 1,125\): Abl_No_Reserve_80_20 ranks #1 at 0% \(+371.6 vs. B1) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 363 Tm (  +300.5, B4 +278.9\). At 20% reserve, 3_Invariants_Full ranks #1 \(+264.1, 3.64% err,) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 350 Tm (  24.2% aud\) ahead of Abl_No_Lazy_Gating \(+259.0, 67.5% aud\), B1_With_Reserve_20) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 337 Tm (  \(+182.7\), and B4_With_Reserve_20 \(+128.2\).) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 324 Tm (- R2 Industrial Monthly \(T = 503\): B4 \(+371.4\), B1_With_Reserve_20 \(+341.1\), B1) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 311 Tm (  \(+323.7\), and B4_With_Reserve_20 \(+322.9\) outperform 3_Invariants_Full \(+289.8, 1.37%) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 298 Tm (  err, 23.3% aud\). Lazy gating still outperforms Abl_No_Lazy_Gating \(+283.2, 74.0% aud\)) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 285 Tm (  and B0 \(+214.3\).) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 272 Tm (- R1 Macro Quarterly \(T = 180, boundary case\): B1 \(+98.3\), B1_With_Reserve_20 \(+90.1\),) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 259 Tm (  and Abl_EWMA_Anchor \(+82.3\) outperform 3_Invariants_Full \(+24.9\) due to a noisy) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 246 Tm (  orthogonal inflation proxy and a calmer OOS regime than calibration.) Tj ET
+BT /F2 10 Tf 0.15 0.22 0.36 rg 1 0 0 1 50 227 Tm (4.3 Suite 3: Real Frontier LLM Traces + Verifier Cost Sensitivity \(Atlas v2\)) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 213 Tm (Disjoint 40/60 MMLU pools, 36 non-stationary OOS episodes \(g = 1.50, C_II = 8.0, b_crash =) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 200 Tm (2.5\):) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 187 Tm (- gpt-5.4-nano \(AUROC 0.582\) -> claude-opus-4-5 \(rho = +0.198\) / gemini-3.1-pro \(rho =) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 174 Tm (  +0.177\): pre-screen flags USE_FULL_ORTHOGONAL_AUDIT. At c_orth = 0.08, continuous) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 161 Tm (  auditing \(B4 +92.7/+92.6, B4_Res +64.6/+66.6, Abl_No_Lazy +48.0/+50.6\) cuts error) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 148 Tm (  rates from ~30% to ~4.3%, whereas lazy gating fails \(-54.3/-62.3\). At realistic) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 135 Tm (  frontier verifier costs \(c_orth = 0.50 / 1.00\), B4 drops to +48.7/+23.8 \(Opus\) and) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 122 Tm (  +53.0/+28.0 \(Gemini\), while Abl_No_Lazy drops to -0.3/+2.5 \(Ovh% up to 210.5%\).) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 109 Tm (- claude-opus-4-5 \(AUROC 0.798\) -> gemini-3.1-pro \(rho = +0.599\): pre-screen disables) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 96 Tm (  external LLM auditing \(VERIFIER_CORRELATED\). Primary thresholding \(B1 +132.0,) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 83 Tm (  B1_With_Reserve_20 +99.7\) and even B0 \(+107.7\) beat 3_Invariants_Full \(+88.9\). When) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 70 Tm (  auditing is forced at c_orth = 1.00, lazy gating degrades far less \(+51.4\) than) Tj ET
+BT /F1 8 Tf 0.45 0.45 0.45 rg 1 0 0 1 50 28 Tm (Budget-Aware Agentic Sobriety v3 -- Page 2/3) Tj ET
 endstream
 endobj
 9 0 obj
-<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R /F5 7 0 R >> >> /Contents 8 0 R >>
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 8 0 R >>
 endobj
 10 0 obj
-<< /Length 5473 >>
+<< /Length 1134 >>
 stream
-0.45 0.48 0.52 rg
-BT /F3 8 Tf 46.00 811.89 Td (Budget-Aware Agentic Sobriety -- Technical Note \(v2.0, December 2026\)) Tj ET
-0.82 0.84 0.87 RG 0.5 w
-46.00 806.89 m 549.28 806.89 l S
-0 0 0 rg
-0.92 0.94 0.97 rg
-46.00 788.89 503.28 13.0 re f
-0.10 0.14 0.22 rg
-BT /F5 7.4 Tf 50.00 791.89 Td (Benchmark \(OOS Window, T\)      | 3_Inv\(20%\) | NoRes\(0%\) | NoLazy  | B4_EWMA | B1_Prim | AblEWMA | Always) Tj ET
-0.12 0.14 0.18 rg
-BT /F4 7.4 Tf 50.00 778.39 Td (R3 Financial Wk \(2005-26,1125\) | +329.5\(#2\) |+339.7\(#1\) | +285.0  | +279.5  | +300.5  | +187.5  | +178.1) Tj ET
-0.975 0.98 0.99 rg
-46.00 765.29 503.28 10.60 re f
-0.12 0.14 0.18 rg
-BT /F4 7.4 Tf 50.00 767.79 Td (  Err% / Ovh% / Reserve        | 3.14%/6.1% | 3.56%/5.9 |3.18/14.3| 4.34%/no| 4.47%/no| 4.34%   | 5.24% ) Tj ET
-0.12 0.14 0.18 rg
-BT /F4 7.4 Tf 50.00 757.19 Td (R2 Industrial Mo\(1984-26, 503\) | +274.2     |+313.5     | +284.9  | +275.0  |+323.7\(#1| +237.0  | +214.3) Tj ET
-0.975 0.98 0.99 rg
-46.00 744.09 503.28 10.60 re f
-0.12 0.14 0.18 rg
-BT /F4 7.4 Tf 50.00 746.59 Td (  Err% / Ovh% / Reserve        | 1.71%/3.3% | 2.24%/3.5 |1.08/11.0| 2.40%/no| 2.47%/no| 2.12%   | 3.71% ) Tj ET
-0.12 0.14 0.18 rg
-BT /F4 7.4 Tf 50.00 735.99 Td (R1 Macro Qtrly  \(1981-26, 180\) |   +7.6     |   +9.4    |  +24.3  |  +37.7  | +98.3\(#1|  +64.5  |   -5.8) Tj ET
-0.975 0.98 0.99 rg
-46.00 722.89 503.28 10.60 re f
-0.12 0.14 0.18 rg
-BT /F4 7.4 Tf 50.00 725.39 Td (  Err% / Ovh% / Reserve        | 6.98%/5.0% | 7.34%/4.4 |5.95/12.7| 5.71%/no| 4.07%/no| 3.41%   | 8.33% ) Tj ET
-0.82 0.85 0.89 RG 0.4 w
-46.00 720.79 m 549.28 720.79 l S
-0.12 0.14 0.18 rg
-BT /F3 8.3 Tf 46.00 711.79 Td (R3 & R2 confirm strong safety/efficiency gains \(+50 pts over B4 and +142 pts over EWMA) Tj ET
-0.12 0.14 0.18 rg
-BT /F3 8.3 Tf 46.00 699.19 Td (ablation on R3; lowest lazy error rate 1.71% and -70% audits on R2\). R1 is a documented) Tj ET
-0.12 0.14 0.18 rg
-BT /F3 8.3 Tf 46.00 686.59 Td (boundary case: |d_infl| is a noisy orthogonal proxy for post-1981 GDP drops and OOS recessions) Tj ET
-0.12 0.14 0.18 rg
-BT /F3 8.3 Tf 46.00 673.99 Td (\(8.3%\) are calmer than calibration \(14.3%\).) Tj ET
-0.10 0.14 0.22 rg
-BT /F2 11.2 Tf 46.00 651.39 Td (5. Suite 3 -- Real Frontier LLM Traces + Orthogonal Verifier \(Atlas v2\)) Tj ET
-0.78 0.82 0.88 RG 0.5 w
-46.00 647.89 m 549.28 647.89 l S
-0 0 0 rg
-0.92 0.94 0.97 rg
-46.00 632.39 503.28 13.0 re f
-0.10 0.14 0.22 rg
-BT /F5 7.4 Tf 50.00 635.39 Td (Directed Pair \(Gen -> Ver\)      | AUROC |  rho  | Catch | B4_EWMA | NoLazy | 3_Inv  | NoRes  | B1_Prim) Tj ET
-0.12 0.14 0.18 rg
-BT /F4 7.4 Tf 50.00 621.89 Td (gpt-5.4-nano -> claude-opus-4-5 | 0.582 |+0.198 | 92.7% |  +82.7  |  +41.3 |  -56.5 |  -68.1 |  -64.4 ) Tj ET
-0.975 0.98 0.99 rg
-46.00 608.79 503.28 10.60 re f
-0.12 0.14 0.18 rg
-BT /F4 7.4 Tf 50.00 611.29 Td (gpt-5.4-nano -> gemini-3.1-pro  | 0.582 |+0.177 | 92.9% |  +81.9  |  +48.9 |  -63.8 |  -75.5 |  -37.6 ) Tj ET
-0.12 0.14 0.18 rg
-BT /F4 7.4 Tf 50.00 600.69 Td (claude-opus-4-5 -> gemini-3.1   | 0.798 |+0.599 | 43.8% | +120.9  |  +86.2 |  +92.9 | +126.7 | +132.0 ) Tj ET
-0.82 0.85 0.89 RG 0.4 w
-46.00 596.09 m 549.28 596.09 l S
-0.12 0.14 0.18 rg
-BT /F3 8.3 Tf 46.00 587.09 Td (Two empirical boundaries from real LLMs \(Cacioli 2026, CC BY 4.0\): \(1\) Below AUROC = 0.70) Tj ET
-0.12 0.14 0.18 rg
-BT /F3 8.3 Tf 46.00 574.49 Td (\(gpt-5.4-nano\), lazy gating misses confident hallucinations and full orthogonal audit must be) Tj ET
-0.12 0.14 0.18 rg
-BT /F3 8.3 Tf 46.00 561.89 Td (used; \(2\) At AUROC = 0.798 \(Opus 4.5\), lazy gating beats continuous auditing \(+126.7 vs +120.9) Tj ET
-0.12 0.14 0.18 rg
-BT /F3 8.3 Tf 46.00 549.29 Td (at 47% fewer audits\), while high cross-model correlation \(rho = +0.599\) favors primary) Tj ET
-0.12 0.14 0.18 rg
-BT /F3 8.3 Tf 46.00 536.69 Td (calibration or deterministic non-LLM oracles.) Tj ET
-0.10 0.14 0.22 rg
-BT /F2 11.2 Tf 46.00 514.09 Td (6. Operating Envelope, Limitations & Reproducibility) Tj ET
-0.78 0.82 0.88 RG 0.5 w
-46.00 510.59 m 549.28 510.59 l S
-0 0 0 rg
-0.12 0.16 0.23 rg
-BT /F2 9.2 Tf 48.00 498.09 Td (*) Tj ET
-0.12 0.14 0.18 rg
-BT /F1 9.1 Tf 56.00 498.09 Td (Valid Domain: Sequential non-stationary decision loops with asymmetric failure costs,) Tj ET
-0.12 0.14 0.18 rg
-BT /F1 9.1 Tf 56.00 485.89 Td (primary probe AUROC >= 0.70, and orthogonal verifier error correlation rho_hat < 0.50.) Tj ET
-0.12 0.16 0.23 rg
-BT /F2 9.2 Tf 48.00 471.19 Td (*) Tj ET
-0.12 0.14 0.18 rg
-BT /F1 9.1 Tf 56.00 471.19 Td (Known Failure Modes: \(i\) Weak primary probes \(AUROC < 0.70\) break lazy gating; \(ii\)) Tj ET
-0.12 0.14 0.18 rg
-BT /F1 9.1 Tf 56.00 458.99 Td (correlated LLM verifiers \(rho >= 0.50\) or noisy orthogonal signals \(R1\) erode fusion) Tj ET
-0.12 0.14 0.18 rg
-BT /F1 9.1 Tf 56.00 446.79 Td (gains; \(iii\) pure i.i.d. tasks suffer unnecessary hysteresis drag; \(iv\) permanent benign) Tj ET
-0.12 0.14 0.18 rg
-BT /F1 9.1 Tf 56.00 434.59 Td (shifts calmer than calibration leave fixed anchors over-conservative.) Tj ET
-0.12 0.16 0.23 rg
-BT /F2 9.2 Tf 48.00 419.89 Td (*) Tj ET
-0.12 0.14 0.18 rg
-BT /F1 9.1 Tf 56.00 419.89 Td (Full Offline Reproduction: Run 'python -m unittest discover -v' \(8 tests, < 1s\) and) Tj ET
-0.12 0.14 0.18 rg
-BT /F1 9.1 Tf 56.00 407.69 Td ('python benchmarks.py --suite all --data-dir ./data'.) Tj ET
-0.82 0.84 0.87 RG 0.4 w
-46.00 38.00 m 549.28 38.00 l S
-0.45 0.48 0.52 rg
-BT /F1 8 Tf 46.00 26.00 Td (Budget-Aware Agentic Sobriety -- Damien Deleage \(Apache-2.0\)   |   Page 2 / 2) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 792 Tm (  continuous auditing \(Abl_No_Lazy +26.2, B4_Res +26.8\).) Tj ET
+BT /F1 8 Tf 0.55 0.55 0.55 rg 1 0 0 1 50 773 Tm (--------------------------------------------------------------------------------------------) Tj ET
+BT /F2 12 Tf 0.08 0.16 0.32 rg 1 0 0 1 50 753 Tm (5. Limits & Provenance) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 731 Tm (1. Hard reserve protection holds for bounded crashes \(b_crash <= max_crash_budget_hit\).) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 718 Tm (2. FRED CSVs are static revised series without real-time publication lag modeling;) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 705 Tm (synthetic s_orth is a low-noise verifier; Suite 3 replays offline single-turn LLM items.) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 692 Tm (3. Provenance: FRED \(Federal Reserve Bank of St. Louis\) and Cacioli \(2026\), *The) Tj ET
+BT /F1 9 Tf 0.10 0.10 0.10 rg 1 0 0 1 50 679 Tm (Metacognitive Profile Atlas*, arXiv:2605.06673v2 \(CC BY 4.0\).) Tj ET
+BT /F1 8 Tf 0.45 0.45 0.45 rg 1 0 0 1 50 28 Tm (Budget-Aware Agentic Sobriety v3 -- Page 3/3) Tj ET
 endstream
 endobj
 11 0 obj
-<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R /F5 7 0 R >> >> /Contents 10 0 R >>
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 10 0 R >>
 endobj
 xref
 0 12
 0000000000 65535 f 
 0000000015 00000 n 
 0000000064 00000 n 
-0000000128 00000 n 
-0000000225 00000 n 
-0000000327 00000 n 
-0000000432 00000 n 
-0000000527 00000 n 
-0000000627 00000 n 
-0000008582 00000 n 
-0000008754 00000 n 
-0000014279 00000 n 
+0000000134 00000 n 
+0000000231 00000 n 
+0000000333 00000 n 
+0000006870 00000 n 
+0000007163 00000 n 
+0000007315 00000 n 
+0000014260 00000 n 
+0000014396 00000 n 
+0000015583 00000 n 
 trailer
 << /Size 12 /Root 1 0 R >>
 startxref
-14453
+15721
 %%EOF

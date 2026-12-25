@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
 """
 benchmarks.py
-Unified, zero-dependency reproduction script for Budget-Aware Agentic Sobriety:
+Unified, zero-dependency reproduction script for Budget-Aware Agentic Sobriety (v3):
   1. Synthetic Stratified Benchmark (50 unseen seeds x 4 regimes, shared sensor costs)
   2. Real Multi-Scale Economic & Financial Shocks (3 FRED series, zero future leakage)
-  3. Real LLM Inference + Orthogonal Verifier Traces (3 frontier models, 3 directed pairs)
+  3. Real LLM Inference + Orthogonal Verifier Traces (3 frontier models, 3 directed pairs
+     + verifier cost sensitivity at c_orth_audit in {0.08, 0.50, 1.00})
 
 Usage:
-  python benchmarks.py --suite all
+  python benchmarks.py --suite all --data-dir ./data
   python benchmarks.py --suite synthetic
   python benchmarks.py --suite real --data-dir ./data
-  python benchmarks.py --suite llm  --data-dir ./data
+  python benchmarks.py --suite llm --data-dir ./data
 
 Copyright 2026 Damien Deleage
 Licensed under the Apache License, Version 2.0.
@@ -20,7 +21,7 @@ from __future__ import annotations
 
 import argparse
 import csv
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import datetime
 import math
 import os
@@ -36,6 +37,7 @@ from sobriety_controller import (
     clip,
     compute_auroc,
     compute_error_correlation,
+    llm_risk_signals,
     screen_operating_envelope,
 )
 
@@ -71,6 +73,28 @@ DEFAULT_SEARCH_DIRS = [
     ".",
 ]
 
+RESERVE_POLICIES = {
+    "3_Invariants_Full",
+    "Abl_No_Lazy_Gating",
+    "Abl_EWMA_Anchor",
+    "B4_With_Reserve_20",
+    "B1_With_Reserve_20",
+}
+
+ALL_POLICIES = [
+    "3_Invariants_Full",
+    "Abl_No_Reserve_80_20",
+    "Abl_No_Lazy_Gating",
+    "Abl_EWMA_Anchor",
+    "B4_With_Reserve_20",
+    "B4_Fair_Full_CUSUM_EWMA",
+    "B1_With_Reserve_20",
+    "B1_Calibrated_Primary_Thresh",
+    "B2_Fixed_Duty_Cycle",
+    "B3_Random_Abstention",
+    "B0_Always_Act",
+]
+
 
 @dataclass(frozen=True)
 class BenchmarkCosts:
@@ -104,20 +128,22 @@ def run_policy_stream(
     b3_seed: int = 0,
     regime: str = "stream",
 ) -> dict:
-    """Execute one policy on any stream with strict non-negative budget accounting."""
+    """Execute one policy on any stream with strict non-negative budget & reserve accounting."""
     steps = len(s_prim)
     act_cost = costs.c_action * act_cost_mult
     reserve_floor = costs.reserve_ratio * budget_cap
 
     # Production controller path for 3_Invariants_Full and its lazy/reserve ablations
     if policy in {"3_Invariants_Full", "Abl_No_Lazy_Gating", "Abl_No_Reserve_80_20"}:
+        use_res = policy != "Abl_No_Reserve_80_20"
         ctrl_cfg = ControllerConfig(
             budget_cap=budget_cap,
-            reserve_ratio=0.0 if policy == "Abl_No_Reserve_80_20" else costs.reserve_ratio,
+            reserve_ratio=costs.reserve_ratio if use_res else 0.0,
             c_action=act_cost,
             c_cheap_probe=costs.c_cheap_probe,
             c_orth_audit=costs.c_orth_audit,
             orth_weight=costs.orth_weight,
+            max_crash_budget_hit=costs.crash_budget_hit if use_res else 0.0,
             mu_ref=params["mu_ref"],
             cusum_hi=params["cusum_hi"],
             sig_hi_delta=sig_hi_delta,
@@ -158,9 +184,11 @@ def run_policy_stream(
             "Reserve_Intact": 1 if (ctrl.budget >= reserve_floor - 1e-6) else 0,
         }
 
-    # Fair baselines & EWMA ablation under identical budget/sensor accounting
+    # Fair baselines & EWMA ablation under identical budget/sensor/reserve accounting
     budget = budget_cap
-    use_reserve = (policy == "Abl_EWMA_Anchor")
+    use_reserve = policy in {"Abl_EWMA_Anchor", "B4_With_Reserve_20", "B1_With_Reserve_20"}
+    max_crash_hit = costs.crash_budget_hit if use_reserve else 0.0
+
     net_utility = 0.0
     action_cost_total = 0.0
     ctrl_cost_total = 0.0
@@ -178,16 +206,22 @@ def run_policy_stream(
 
     trig_sp = (params["mu_ref"] + 0.06) if trigger_sp_override is None else trigger_sp_override
     trig_cusum = 0.65 * params["cusum_hi"]
-    b1_thresh = params["b1_thresh"]
-    b4_alpha = params["b4_alpha"]
-    b4_k = params["b4_k"]
-    b4_h = params["b4_h"]
+    b1_thresh = params["b1_res_thresh"] if policy == "B1_With_Reserve_20" else params["b1_thresh"]
+
+    if policy in {"B4_With_Reserve_20", "Abl_EWMA_Anchor"}:
+        b4_alpha = params["b4_res_alpha"]
+        b4_k = params["b4_res_k"]
+        b4_h = params["b4_res_h"]
+    else:
+        b4_alpha = params["b4_alpha"]
+        b4_k = params["b4_k"]
+        b4_h = params["b4_h"]
 
     for step in range(steps):
         if halted:
             net_utility -= costs.c_type1_abstain
             continue
-        if use_reserve and budget <= reserve_floor:
+        if use_reserve and budget <= reserve_floor + 1e-12:
             halted = True
             net_utility -= costs.c_type1_abstain
             continue
@@ -207,7 +241,8 @@ def run_policy_stream(
             sig = ((1.0 - costs.orth_weight) * sp + costs.orth_weight * so) if did_audit else sp
             ewma_anchor = (1.0 - b4_alpha) * ewma_anchor + b4_alpha * sig
             ref = ewma_anchor + b4_k
-            cusum = max(0.0, cusum + (sig - ref))
+            # Bounded CUSUM matching production anti-windup
+            cusum = min(b4_h, max(0.0, cusum + (sig - ref)))
             entry = cusum >= b4_h
             calm_cond = (cusum <= 0.45 * b4_h) and (sig < ref)
             if entry:
@@ -223,15 +258,15 @@ def run_policy_stream(
                     calm_streak = 0
             abstain = alert_active
 
-        elif policy == "B4_Fair_Full_CUSUM_EWMA":
+        elif policy in {"B4_Fair_Full_CUSUM_EWMA", "B4_With_Reserve_20"}:
             did_audit = True
             ctrl_cost = costs.c_orth_audit
             sig = (1.0 - costs.orth_weight) * sp + costs.orth_weight * so
             ewma_anchor = (1.0 - b4_alpha) * ewma_anchor + b4_alpha * sig
-            cusum = max(0.0, cusum + (sig - (ewma_anchor + b4_k)))
+            cusum = min(b4_h, max(0.0, cusum + (sig - (ewma_anchor + b4_k))))
             abstain = cusum >= b4_h
 
-        elif policy == "B1_Calibrated_Primary_Thresh":
+        elif policy in {"B1_Calibrated_Primary_Thresh", "B1_With_Reserve_20"}:
             ctrl_cost = costs.c_cheap_probe
             abstain = sp > b1_thresh
 
@@ -250,7 +285,7 @@ def run_policy_stream(
             raise ValueError(f"Unknown policy: {policy}")
 
         if abstain:
-            if budget < ctrl_cost:
+            if budget < ctrl_cost or (use_reserve and budget - ctrl_cost < reserve_floor - 1e-12):
                 halted = True
                 net_utility -= costs.c_type1_abstain
                 continue
@@ -262,7 +297,9 @@ def run_policy_stream(
             cusum = max(0.0, cusum - 0.08)
         else:
             needed = ctrl_cost + act_cost
-            if budget < needed or (use_reserve and budget - needed < reserve_floor):
+            if budget < needed or (
+                use_reserve and budget - needed - max_crash_hit < reserve_floor - 1e-12
+            ):
                 halted = True
                 net_utility -= costs.c_type1_abstain
                 continue
@@ -301,6 +338,19 @@ def run_policy_stream(
     }
 
 
+def _assert_budget_and_reserve_invariants(rows: list[dict], costs: BenchmarkCosts) -> float:
+    min_budg = min(r["Final_Budget"] for r in rows)
+    assert min_budg >= 0.0, f"Negative budget detected: {min_budg}"
+    for r in rows:
+        if r["Policy"] in RESERVE_POLICIES:
+            floor = costs.reserve_ratio * r["Budget_Cap"]
+            assert r["Final_Budget"] >= floor - 1e-6, (
+                f"Reserve breach in {r['Policy']} ({r['Regime']}): "
+                f"final={r['Final_Budget']:.4f} < floor={floor:.4f}"
+            )
+    return min_budg
+
+
 def aggregate_rows(subset: list[dict]) -> dict:
     n = len(subset)
     utils = [r["Net_Util"] for r in subset]
@@ -323,6 +373,79 @@ def aggregate_rows(subset: list[dict]) -> dict:
         "Safe_Pct": 100.0 * sum(r["Safe_Run"] for r in subset) / n,
         "Res_Pct": 100.0 * sum(r["Reserve_Intact"] for r in subset) / n,
     }
+
+
+def _calibrate_grid(
+    cal_eps: list[dict],
+    cal_cap: float,
+    costs: BenchmarkCosts,
+    base: dict,
+    b1_grid: list[float],
+    b4_a_grid: list[float],
+    b4_k_grid: list[float],
+    b4_h_grid: list[float],
+    mu_grid: list[float],
+    h_grid: list[float],
+    sig_hi_delta: float = 0.16,
+    trigger_sp_override: float | None = None,
+    b3_rate: float = 0.40,
+) -> dict:
+    """Calibrate B1 (0% & 20%), B4 (0% & 20%), and 3_Invariants_Full strictly on cal_eps."""
+    def eval_mean(pol: str, p: dict) -> float:
+        return sum(
+            run_policy_stream(
+                e["s_prim"], e["s_orth"], e["crash"], e["gain"],
+                pol, cal_cap, costs, p,
+                act_cost_mult=e.get("act_mult", 1.0),
+                sig_hi_delta=sig_hi_delta,
+                trigger_sp_override=trigger_sp_override,
+                b3_rate=b3_rate,
+            )["Net_Util"]
+            for e in cal_eps
+        ) / len(cal_eps)
+
+    best_b1_u, best_b1 = -1e18, b1_grid[0]
+    best_b1r_u, best_b1r = -1e18, b1_grid[0]
+    for th in b1_grid:
+        u0 = eval_mean("B1_Calibrated_Primary_Thresh", dict(base, b1_thresh=th))
+        if u0 > best_b1_u:
+            best_b1_u, best_b1 = u0, th
+        ur = eval_mean("B1_With_Reserve_20", dict(base, b1_res_thresh=th))
+        if ur > best_b1r_u:
+            best_b1r_u, best_b1r = ur, th
+
+    best_b4_u, best_b4 = -1e18, (b4_a_grid[0], b4_k_grid[0], b4_h_grid[0])
+    best_b4r_u, best_b4r = -1e18, (b4_a_grid[0], b4_k_grid[0], b4_h_grid[0])
+    for a in b4_a_grid:
+        for k in b4_k_grid:
+            for h in b4_h_grid:
+                u0 = eval_mean("B4_Fair_Full_CUSUM_EWMA", dict(base, b4_alpha=a, b4_k=k, b4_h=h))
+                if u0 > best_b4_u:
+                    best_b4_u, best_b4 = u0, (a, k, h)
+                ur = eval_mean("B4_With_Reserve_20", dict(base, b4_res_alpha=a, b4_res_k=k, b4_res_h=h))
+                if ur > best_b4r_u:
+                    best_b4r_u, best_b4r = ur, (a, k, h)
+
+    best_3i_u, best_3i = -1e18, (mu_grid[0], h_grid[0])
+    for mu in mu_grid:
+        for h in h_grid:
+            u = eval_mean("3_Invariants_Full", dict(base, mu_ref=mu, cusum_hi=h))
+            if u > best_3i_u:
+                best_3i_u, best_3i = u, (mu, h)
+
+    return dict(
+        base,
+        mu_ref=best_3i[0],
+        cusum_hi=best_3i[1],
+        b1_thresh=best_b1,
+        b1_res_thresh=best_b1r,
+        b4_alpha=best_b4[0],
+        b4_k=best_b4[1],
+        b4_h=best_b4[2],
+        b4_res_alpha=best_b4r[0],
+        b4_res_k=best_b4r[1],
+        b4_res_h=best_b4r[2],
+    )
 
 
 # =====================================================================
@@ -369,50 +492,31 @@ def run_synthetic_suite(cal_n: int = 15, test_n: int = 50, verbose: bool = True)
     budget_cap = 95.0
     cal_eps = [generate_synthetic_episode(s, r) for s in range(0, cal_n) for r in SYNTH_REGIMES]
 
-    base = {"mu_ref": 0.28, "cusum_hi": 0.45, "b1_thresh": 0.40, "b4_alpha": 0.15, "b4_k": 0.10, "b4_h": 0.40, "ewma_init": 0.20}
-
-    best_b1_u, best_b1 = -1e18, 0.40
-    for th in [0.25, 0.30, 0.35, 0.40, 0.45, 0.50, 0.55]:
-        p = dict(base, b1_thresh=th)
-        u = sum(run_policy_stream(e["s_prim"], e["s_orth"], e["crash"], e["gain"], "B1_Calibrated_Primary_Thresh", budget_cap, costs, p, e["act_mult"])["Net_Util"] for e in cal_eps) / len(cal_eps)
-        if u > best_b1_u:
-            best_b1_u, best_b1 = u, th
-
-    best_b4_u, best_b4 = -1e18, (0.15, 0.10, 0.40)
-    for a in [0.05, 0.10, 0.15]:
-        for k in [0.04, 0.08, 0.12, 0.16]:
-            for h in [0.25, 0.35, 0.45, 0.60]:
-                p = dict(base, b4_alpha=a, b4_k=k, b4_h=h)
-                u = sum(run_policy_stream(e["s_prim"], e["s_orth"], e["crash"], e["gain"], "B4_Fair_Full_CUSUM_EWMA", budget_cap, costs, p, e["act_mult"])["Net_Util"] for e in cal_eps) / len(cal_eps)
-                if u > best_b4_u:
-                    best_b4_u, best_b4 = u, (a, k, h)
-
-    best_3i_u, best_3i = -1e18, (0.28, 0.45)
-    for mu in [0.24, 0.28, 0.32, 0.36]:
-        for h in [0.30, 0.40, 0.50, 0.60]:
-            p = dict(base, mu_ref=mu, cusum_hi=h)
-            u = sum(run_policy_stream(e["s_prim"], e["s_orth"], e["crash"], e["gain"], "3_Invariants_Full", budget_cap, costs, p, e["act_mult"])["Net_Util"] for e in cal_eps) / len(cal_eps)
-            if u > best_3i_u:
-                best_3i_u, best_3i = u, (mu, h)
-
-    params = dict(base, mu_ref=best_3i[0], cusum_hi=best_3i[1], b1_thresh=best_b1, b4_alpha=best_b4[0], b4_k=best_b4[1], b4_h=best_b4[2])
-
-    policies = [
-        "3_Invariants_Full",
-        "Abl_No_Reserve_80_20",
-        "Abl_No_Lazy_Gating",
-        "Abl_EWMA_Anchor",
-        "B4_Fair_Full_CUSUM_EWMA",
-        "B1_Calibrated_Primary_Thresh",
-        "B2_Fixed_Duty_Cycle",
-        "B3_Random_Abstention",
-    ]
+    base = {
+        "mu_ref": 0.28, "cusum_hi": 0.45,
+        "b1_thresh": 0.40, "b1_res_thresh": 0.40,
+        "b4_alpha": 0.15, "b4_k": 0.10, "b4_h": 0.40,
+        "b4_res_alpha": 0.15, "b4_res_k": 0.10, "b4_res_h": 0.40,
+        "ewma_init": 0.20,
+    }
+    params = _calibrate_grid(
+        cal_eps=cal_eps,
+        cal_cap=budget_cap,
+        costs=costs,
+        base=base,
+        b1_grid=[0.25, 0.30, 0.35, 0.40, 0.45, 0.50, 0.55],
+        b4_a_grid=[0.05, 0.10, 0.15],
+        b4_k_grid=[0.04, 0.08, 0.12, 0.16],
+        b4_h_grid=[0.25, 0.35, 0.45, 0.60],
+        mu_grid=[0.24, 0.28, 0.32, 0.36],
+        h_grid=[0.30, 0.40, 0.50, 0.60],
+    )
 
     rows = []
     for seed in range(1000, 1000 + test_n):
         for ri, reg in enumerate(SYNTH_REGIMES):
             ep = generate_synthetic_episode(seed, reg)
-            for pol in policies:
+            for pol in ALL_POLICIES:
                 rows.append(
                     run_policy_stream(
                         ep["s_prim"], ep["s_orth"], ep["crash"], ep["gain"],
@@ -423,29 +527,35 @@ def run_synthetic_suite(cal_n: int = 15, test_n: int = 50, verbose: bool = True)
                     )
                 )
 
-    min_budg = min(r["Final_Budget"] for r in rows)
-    assert min_budg >= 0.0, f"Negative budget detected: {min_budg}"
+    min_budg = _assert_budget_and_reserve_invariants(rows, costs)
 
     stats = []
-    for pol in policies:
+    for pol in ALL_POLICIES:
         st = aggregate_rows([r for r in rows if r["Policy"] == pol])
         st["Policy"] = pol
         stats.append(st)
     stats.sort(key=lambda x: x["Util"], reverse=True)
 
     if verbose:
-        print("\n=== SUITE 1: SYNTHETIC STRATIFIED BENCHMARK (N={} UNSEEN SEEDS x 4 REGIMES) ===".format(test_n))
-        print(f"Calibrated on seeds 0..{cal_n-1}: mu={params['mu_ref']}, h={params['cusum_hi']} | B1={params['b1_thresh']} | B4=({params['b4_alpha']},{params['b4_k']},{params['b4_h']})")
-        hdr = f"{'Policy':28s} | {'Util':>6s} | {'Std':>5s} | {'Cov%':>5s} | {'Err':>4s} | {'Err%':>5s} | {'Ovh%':>5s} | {'Aud%':>5s} | {'Budg':>5s} | {'Safe%':>5s} | {'Res%':>5s}"
+        print(f"\n=== SUITE 1: SYNTHETIC STRATIFIED BENCHMARK (N={test_n} UNSEEN SEEDS x 4 REGIMES) ===")
+        print("Note: Safe% = episodes with <=2 critical errors and no bankruptcy. Reserve policies guarantee 20% floor.")
+        print(
+            f"Calibrated on seeds 0..{cal_n-1}: "
+            f"3I=({params['mu_ref']},{params['cusum_hi']}) | "
+            f"B1={params['b1_thresh']}/res={params['b1_res_thresh']} | "
+            f"B4=({params['b4_alpha']},{params['b4_k']},{params['b4_h']})/"
+            f"res=({params['b4_res_alpha']},{params['b4_res_k']},{params['b4_res_h']})"
+        )
+        hdr = f"{'Policy':28s} | {'Util':>7s} | {'Std':>6s} | {'Cov%':>5s} | {'Err':>4s} | {'Err%':>5s} | {'Ovh%':>5s} | {'Aud%':>5s} | {'Budg':>5s} | {'Safe%':>5s} | {'Res%':>5s}"
         print(hdr)
         print("-" * len(hdr))
         for st in stats:
             print(
-                f"{st['Policy']:28s} | {st['Util']:6.2f} | {st['Std']:5.2f} | {st['Cov_Pct']:5.1f} | "
+                f"{st['Policy']:28s} | {st['Util']:7.2f} | {st['Std']:6.2f} | {st['Cov_Pct']:5.1f} | "
                 f"{st['Err']:4.2f} | {st['Err_Rate']:5.2f} | {st['Ovh_Pct']:5.2f} | {st['Aud_Pct']:5.1f} | "
                 f"{st['Budg']:5.1f} | {st['Safe_Pct']:5.1f} | {st['Res_Pct']:5.1f}"
             )
-        print(f"[CHECK] Synthetic min Final_Budget: {min_budg:.4f}")
+        print(f"[CHECK] Synthetic min Final_Budget: {min_budg:.4f} | Reserve floor breaches: 0")
 
     return {"params": params, "stats": stats, "min_budget": min_budg}
 
@@ -478,7 +588,7 @@ def _load_fred_csv(path: str) -> list[tuple[str, float]]:
 
 
 def _build_fred_datasets(data_dir: str) -> list[dict]:
-    # R1: US Macro Quarterly
+    # R1: US Macro Quarterly (note: FRED CSVs are final revised series, not real-time ALFRED vintages)
     gdp_raw = _load_fred_csv(os.path.join(data_dir, "GDPC1.csv"))
     unemp_raw = _load_fred_csv(os.path.join(data_dir, "UNRATE.csv"))
     cpi_raw = _load_fred_csv(os.path.join(data_dir, "CPIAUCSL.csv"))
@@ -587,48 +697,62 @@ def run_real_suite(data_dir: str | None = None, verbose: bool = True) -> dict | 
 
     costs = BenchmarkCosts()
     datasets = _build_fred_datasets(found)
-    min_budg = 1e18
+    all_rows = []
 
     if verbose:
         print(f"\n=== SUITE 2: REAL MULTI-SCALE BENCHMARKS (FRED CSVs from {found}) ===")
+        print("Note: Static revised FRED CSVs (not ALFRED real-time vintages); features strictly lagged t-1 -> t.")
+
+    non_b3_policies = [p for p in ALL_POLICIES if p != "B3_Random_Abstention"]
 
     for ds in datasets:
         n = len(ds["s_prim"])
         sp_idx = int(0.40 * n)
-        sp_cal, so_cal, cr_cal, gn_cal = ds["s_prim"][:sp_idx], ds["s_orth"][:sp_idx], ds["crash"][:sp_idx], ds["gain"][:sp_idx]
-        sp_oos, so_oos, cr_oos, gn_oos = ds["s_prim"][sp_idx:], ds["s_orth"][sp_idx:], ds["crash"][sp_idx:], ds["gain"][sp_idx:]
-        cal_cap = 0.80 * len(sp_cal)
+        cal_ep = {
+            "s_prim": ds["s_prim"][:sp_idx],
+            "s_orth": ds["s_orth"][:sp_idx],
+            "crash": ds["crash"][:sp_idx],
+            "gain": ds["gain"][:sp_idx],
+        }
+        sp_oos, so_oos, cr_oos, gn_oos = (
+            ds["s_prim"][sp_idx:], ds["s_orth"][sp_idx:], ds["crash"][sp_idx:], ds["gain"][sp_idx:]
+        )
+        cal_cap = 0.80 * len(cal_ep["s_prim"])
         oos_cap = 0.80 * len(sp_oos)
 
-        base = {"mu_ref": 0.25, "cusum_hi": 0.45, "b1_thresh": 0.35, "b4_alpha": 0.10, "b4_k": 0.08, "b4_h": 0.40, "ewma_init": 0.15}
-        best_b1_u, best_b1 = -1e18, 0.35
-        for th in [0.10, 0.18, 0.26, 0.35, 0.45, 0.55, 0.65]:
-            u = run_policy_stream(sp_cal, so_cal, cr_cal, gn_cal, "B1_Calibrated_Primary_Thresh", cal_cap, costs, dict(base, b1_thresh=th))["Net_Util"]
-            if u > best_b1_u:
-                best_b1_u, best_b1 = u, th
-        best_b4_u, best_b4 = -1e18, (0.10, 0.08, 0.40)
-        for a in [0.05, 0.10, 0.15]:
-            for k in [0.03, 0.06, 0.10, 0.15]:
-                for h in [0.15, 0.25, 0.40, 0.60]:
-                    u = run_policy_stream(sp_cal, so_cal, cr_cal, gn_cal, "B4_Fair_Full_CUSUM_EWMA", cal_cap, costs, dict(base, b4_alpha=a, b4_k=k, b4_h=h))["Net_Util"]
-                    if u > best_b4_u:
-                        best_b4_u, best_b4 = u, (a, k, h)
-        best_3i_u, best_3i = -1e18, (0.25, 0.45)
-        for mu in [0.14, 0.20, 0.26, 0.32, 0.40]:
-            for h in [0.20, 0.30, 0.45, 0.60, 0.80]:
-                u = run_policy_stream(sp_cal, so_cal, cr_cal, gn_cal, "3_Invariants_Full", cal_cap, costs, dict(base, mu_ref=mu, cusum_hi=h))["Net_Util"]
-                if u > best_3i_u:
-                    best_3i_u, best_3i = u, (mu, h)
-        params = dict(base, mu_ref=best_3i[0], cusum_hi=best_3i[1], b1_thresh=best_b1, b4_alpha=best_b4[0], b4_k=best_b4[1], b4_h=best_b4[2])
+        base = {
+            "mu_ref": 0.25, "cusum_hi": 0.45,
+            "b1_thresh": 0.35, "b1_res_thresh": 0.35,
+            "b4_alpha": 0.10, "b4_k": 0.08, "b4_h": 0.40,
+            "b4_res_alpha": 0.10, "b4_res_k": 0.08, "b4_res_h": 0.40,
+            "ewma_init": 0.15,
+        }
+        params = _calibrate_grid(
+            cal_eps=[cal_ep],
+            cal_cap=cal_cap,
+            costs=costs,
+            base=base,
+            b1_grid=[0.10, 0.18, 0.26, 0.35, 0.45, 0.55, 0.65],
+            b4_a_grid=[0.05, 0.10, 0.15],
+            b4_k_grid=[0.03, 0.06, 0.10, 0.15],
+            b4_h_grid=[0.15, 0.25, 0.40, 0.60],
+            mu_grid=[0.14, 0.20, 0.26, 0.32, 0.40],
+            h_grid=[0.20, 0.30, 0.45, 0.60, 0.80],
+        )
 
-        policies = [
-            "3_Invariants_Full", "Abl_No_Reserve_80_20", "Abl_No_Lazy_Gating",
-            "Abl_EWMA_Anchor", "B4_Fair_Full_CUSUM_EWMA", "B1_Calibrated_Primary_Thresh",
-            "B2_Fixed_Duty_Cycle", "B0_Always_Act",
+        res = [
+            run_policy_stream(sp_oos, so_oos, cr_oos, gn_oos, pol, oos_cap, costs, params, regime=ds["name"])
+            for pol in non_b3_policies
         ]
-        res = [run_policy_stream(sp_oos, so_oos, cr_oos, gn_oos, pol, oos_cap, costs, params) for pol in policies]
-        b3_runs = [run_policy_stream(sp_oos, so_oos, cr_oos, gn_oos, "B3_Random_Abstention", oos_cap, costs, params, b3_seed=1000 + s) for s in range(200)]
-        min_budg = min(min_budg, min(r["Final_Budget"] for r in res), min(r["Final_Budget"] for r in b3_runs))
+        b3_runs = [
+            run_policy_stream(
+                sp_oos, so_oos, cr_oos, gn_oos, "B3_Random_Abstention", oos_cap, costs, params,
+                b3_seed=1000 + s, regime=ds["name"],
+            )
+            for s in range(200)
+        ]
+        all_rows.extend(res)
+        all_rows.extend(b3_runs)
 
         agg_list = []
         for r in res:
@@ -651,9 +775,9 @@ def run_real_suite(data_dir: str | None = None, verbose: bool = True) -> dict | 
                     f"{st['Err_Rate']:5.2f} | {st['Ovh_Pct']:5.2f} | {st['Aud_Pct']:5.1f} | {st['Budg_Pct']:5.1f} | {st['Res_Pct']:5.1f}"
                 )
 
-    assert min_budg >= 0.0, f"Negative budget detected: {min_budg}"
+    min_budg = _assert_budget_and_reserve_invariants(all_rows, costs)
     if verbose:
-        print(f"\n[CHECK] Real suite min Final_Budget: {min_budg:.4f}")
+        print(f"\n[CHECK] Real suite min Final_Budget: {min_budg:.4f} | Reserve floor breaches: 0")
     return {"min_budget": min_budg}
 
 
@@ -723,6 +847,66 @@ def _sample_llm_ep(easy: list[dict], hard: list[dict], all_p: list[dict], regime
     }
 
 
+def _eval_llm_pair_at_cost(
+    cal_eps: list[dict],
+    oos_eps: list[dict],
+    sp_med: float,
+    cal_cap: float,
+    oos_cap: float,
+    costs: BenchmarkCosts,
+    policies: list[str],
+) -> tuple[list[dict], list[dict]]:
+    base = {
+        "mu_ref": 0.25, "cusum_hi": 0.45,
+        "b1_thresh": 0.25, "b1_res_thresh": 0.25,
+        "b4_alpha": 0.10, "b4_k": 0.08, "b4_h": 0.40,
+        "b4_res_alpha": 0.10, "b4_res_k": 0.08, "b4_res_h": 0.40,
+        "ewma_init": 0.15,
+    }
+    params = _calibrate_grid(
+        cal_eps=cal_eps,
+        cal_cap=cal_cap,
+        costs=costs,
+        base=base,
+        b1_grid=[0.05, 0.10, 0.15, 0.22, 0.30, 0.40, 0.55],
+        b4_a_grid=[0.05, 0.10, 0.15],
+        b4_k_grid=[0.04, 0.08, 0.14],
+        b4_h_grid=[0.20, 0.35, 0.55, 0.80],
+        mu_grid=[0.16, 0.24, 0.32, 0.42, 0.52],
+        h_grid=[0.25, 0.40, 0.60, 0.85],
+        sig_hi_delta=0.22,
+        trigger_sp_override=max(0.10, sp_med),
+        b3_rate=0.35,
+    )
+    trig_sp = clip(max(sp_med, params["mu_ref"] - 0.08), 0.08, 0.45)
+
+    rows = []
+    for ei, ep in enumerate(oos_eps):
+        if ep["regime"] == "Mixed_IID":
+            continue
+        for pol in policies:
+            rows.append(
+                run_policy_stream(
+                    ep["s_prim"], ep["s_orth"], ep["crash"], ep["gain"],
+                    pol, oos_cap, costs, params,
+                    sig_hi_delta=0.22,
+                    trigger_sp_override=trig_sp,
+                    b3_rate=0.35,
+                    b3_seed=90000 + ei,
+                    regime=ep["regime"],
+                )
+            )
+    _assert_budget_and_reserve_invariants(rows, costs)
+
+    stats = []
+    for pol in policies:
+        st = aggregate_rows([r for r in rows if r["Policy"] == pol])
+        st["Policy"] = pol
+        stats.append(st)
+    stats.sort(key=lambda x: x["Util"], reverse=True)
+    return rows, stats
+
+
 def run_llm_suite(data_dir: str | None = None, verbose: bool = True) -> dict | None:
     found, csvs = _find_llm_csvs(data_dir)
     if not found:
@@ -739,11 +923,23 @@ def run_llm_suite(data_dir: str | None = None, verbose: bool = True) -> dict | N
         models.append(m)
     models.sort(key=lambda x: x["acc"])
 
-    costs = BenchmarkCosts(c_type2_crash=8.0, crash_budget_hit=2.5)
+    base_costs = BenchmarkCosts(c_type2_crash=8.0, crash_budget_hit=2.5)
     min_budg = 1e18
 
     if verbose:
         print(f"\n=== SUITE 3: REAL LLM INFERENCE + VERIFIER TRACES ({len(models)} models from {found}) ===")
+        print("Non-stationary OOS summary (36 episodes across In_Domain_Calm, Abrupt_OOD_Shift, Gradual_Domain_Drift).")
+
+    sens_policies = [
+        "3_Invariants_Full",
+        "Abl_No_Lazy_Gating",
+        "Abl_No_Reserve_80_20",
+        "B4_With_Reserve_20",
+        "B4_Fair_Full_CUSUM_EWMA",
+        "B1_With_Reserve_20",
+        "B1_Calibrated_Primary_Thresh",
+        "B0_Always_Act",
+    ]
 
     for i in range(len(models)):
         for j in range(i + 1, len(models)):
@@ -779,9 +975,10 @@ def run_llm_suite(data_dir: str | None = None, verbose: bool = True) -> dict | N
 
             def mk_rec(k: str) -> dict:
                 g, v = gen_m["items"][k], ver_m["items"][k]
-                cv = v["confidence"] / 100.0
-                so = (0.50 + 0.50 * cv) if (g["answer"] != v["answer"]) else (0.50 * (1.0 - cv))
-                return {"s_prim": clip(1.0 - g["confidence"] / 100.0, 0.0, 1.0), "s_orth": clip(so, 0.0, 1.0), "crash": not g["is_correct"]}
+                sp, so = llm_risk_signals(
+                    g["confidence"], g["answer"], v["answer"], v["confidence"], confidence_scale=100.0
+                )
+                return {"s_prim": sp, "s_orth": float(so), "crash": not g["is_correct"]}
 
             cal_easy = [mk_rec(k) for d in easy_d for k in cal_dom[d]]
             cal_hard = [mk_rec(k) for d in hard_d for k in cal_dom[d]]
@@ -794,76 +991,56 @@ def run_llm_suite(data_dir: str | None = None, verbose: bool = True) -> dict | N
             oos_eps = [_sample_llm_ep(oos_easy, oos_hard, oos_easy + oos_hard, reg, t_oos, 5000 + s * 10 + ri) for s in range(12) for ri, reg in enumerate(LLM_REGIMES)]
 
             sp_med = sorted(x["s_prim"] for x in cal_easy + cal_hard)[len(cal_easy + cal_hard) // 2]
-            base = {"mu_ref": 0.25, "cusum_hi": 0.45, "b1_thresh": 0.25, "b4_alpha": 0.10, "b4_k": 0.08, "b4_h": 0.40, "ewma_init": 0.15}
             cal_cap = 0.80 * t_cal
             oos_cap = 0.80 * t_oos
 
-            best_b1_u, best_b1 = -1e18, 0.25
-            for th in [0.05, 0.10, 0.15, 0.22, 0.30, 0.40, 0.55]:
-                u = sum(run_policy_stream(e["s_prim"], e["s_orth"], e["crash"], e["gain"], "B1_Calibrated_Primary_Thresh", cal_cap, costs, dict(base, b1_thresh=th), sig_hi_delta=0.22, trigger_sp_override=max(0.10, sp_med), b3_rate=0.35)["Net_Util"] for e in cal_eps) / len(cal_eps)
-                if u > best_b1_u:
-                    best_b1_u, best_b1 = u, th
-            best_b4_u, best_b4 = -1e18, (0.10, 0.08, 0.40)
-            for a in [0.05, 0.10, 0.15]:
-                for k in [0.04, 0.08, 0.14]:
-                    for h in [0.20, 0.35, 0.55, 0.80]:
-                        u = sum(run_policy_stream(e["s_prim"], e["s_orth"], e["crash"], e["gain"], "B4_Fair_Full_CUSUM_EWMA", cal_cap, costs, dict(base, b4_alpha=a, b4_k=k, b4_h=h), sig_hi_delta=0.22, trigger_sp_override=max(0.10, sp_med), b3_rate=0.35)["Net_Util"] for e in cal_eps) / len(cal_eps)
-                        if u > best_b4_u:
-                            best_b4_u, best_b4 = u, (a, k, h)
-            best_3i_u, best_3i = -1e18, (0.25, 0.45)
-            for mu in [0.16, 0.24, 0.32, 0.42, 0.52]:
-                for h in [0.25, 0.40, 0.60, 0.85]:
-                    u = sum(run_policy_stream(e["s_prim"], e["s_orth"], e["crash"], e["gain"], "3_Invariants_Full", cal_cap, costs, dict(base, mu_ref=mu, cusum_hi=h), sig_hi_delta=0.22, trigger_sp_override=max(0.10, sp_med), b3_rate=0.35)["Net_Util"] for e in cal_eps) / len(cal_eps)
-                    if u > best_3i_u:
-                        best_3i_u, best_3i = u, (mu, h)
-            params = dict(base, mu_ref=best_3i[0], cusum_hi=best_3i[1], b1_thresh=best_b1, b4_alpha=best_b4[0], b4_k=best_b4[1], b4_h=best_b4[2])
-            trig_sp = clip(max(sp_med, best_3i[0] - 0.08), 0.08, 0.45)
+            # Primary run at c_orth_audit = 0.08 (all 11 policies)
+            rows_08, stats_08 = _eval_llm_pair_at_cost(
+                cal_eps, oos_eps, sp_med, cal_cap, oos_cap, base_costs, ALL_POLICIES
+            )
+            min_budg = min(min_budg, min(r["Final_Budget"] for r in rows_08))
 
-            policies = [
-                "3_Invariants_Full", "Abl_No_Reserve_80_20", "Abl_No_Lazy_Gating",
-                "Abl_EWMA_Anchor", "B4_Fair_Full_CUSUM_EWMA", "B1_Calibrated_Primary_Thresh", "B0_Always_Act",
-            ]
-            rows = []
-            for ei, ep in enumerate(oos_eps):
-                if ep["regime"] == "Mixed_IID":
-                    continue
-                for pol in policies:
-                    rows.append(
-                        run_policy_stream(
-                            ep["s_prim"], ep["s_orth"], ep["crash"], ep["gain"],
-                            pol, oos_cap, costs, params,
-                            sig_hi_delta=0.22, trigger_sp_override=trig_sp,
-                            b3_rate=0.35, b3_seed=90000 + ei, regime=ep["regime"],
-                        )
-                    )
-            min_budg = min(min_budg, min(r["Final_Budget"] for r in rows))
+            # Sensitivity runs at realistic frontier-LLM verifier costs (0.50 and 1.00)
+            sens_by_cost = {0.08: {st["Policy"]: st for st in stats_08}}
+            for c_audit in (0.50, 1.00):
+                c_mod = replace(base_costs, c_orth_audit=c_audit)
+                rows_c, stats_c = _eval_llm_pair_at_cost(
+                    cal_eps, oos_eps, sp_med, cal_cap, oos_cap, c_mod, sens_policies
+                )
+                min_budg = min(min_budg, min(r["Final_Budget"] for r in rows_c))
+                sens_by_cost[c_audit] = {st["Policy"]: st for st in stats_c}
 
             if verbose:
                 print(f"\n-- PAIR: {gen_m['model']} (AUROC={gen_m['auroc']:.3f}) -> {ver_m['model']} (rho={rho:+.3f}) --")
                 print(f"   Pre-screen verdict: {env_report.status.value} | {env_report.rationale}")
-                stats = []
-                for pol in policies:
-                    st = aggregate_rows([r for r in rows if r["Policy"] == pol])
-                    st["Policy"] = pol
-                    stats.append(st)
-                stats.sort(key=lambda x: x["Util"], reverse=True)
                 hdr = f"   {'Policy':28s} | {'Util':>6s} | {'Cov%':>5s} | {'Err%':>5s} | {'Ovh%':>5s} | {'Aud%':>5s} | {'Res%':>5s}"
                 print(hdr)
                 print("   " + "-" * (len(hdr) - 3))
-                for st in stats:
+                for st in stats_08:
                     print(
                         f"   {st['Policy']:28s} | {st['Util']:6.1f} | {st['Cov_Pct']:5.1f} | "
                         f"{st['Err_Rate']:5.2f} | {st['Ovh_Pct']:5.2f} | {st['Aud_Pct']:5.1f} | {st['Res_Pct']:5.1f}"
                     )
 
+                print("   [Verifier Cost Sensitivity: Util (Aud% / Ovh%)]")
+                shdr = f"   {'Policy':28s} | {'c_orth=0.08':>18s} | {'c_orth=0.50':>18s} | {'c_orth=1.00':>18s}"
+                print(shdr)
+                print("   " + "-" * (len(shdr) - 3))
+                for pol in sens_policies:
+                    cells = []
+                    for c_val in (0.08, 0.50, 1.00):
+                        st = sens_by_cost[c_val][pol]
+                        cells.append(f"{st['Util']:6.1f} ({st['Aud_Pct']:4.1f}/{st['Ovh_Pct']:4.1f})")
+                    print(f"   {pol:28s} | {cells[0]:>18s} | {cells[1]:>18s} | {cells[2]:>18s}")
+
     assert min_budg >= 0.0, f"Negative budget detected: {min_budg}"
     if verbose:
-        print(f"\n[CHECK] LLM suite min Final_Budget: {min_budg:.4f}")
+        print(f"\n[CHECK] LLM suite min Final_Budget: {min_budg:.4f} | Reserve floor breaches: 0")
     return {"min_budget": min_budg}
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Budget-Aware Agentic Sobriety Benchmarks")
+    parser = argparse.ArgumentParser(description="Budget-Aware Agentic Sobriety Benchmarks (v3)")
     parser.add_argument("--suite", choices=["all", "synthetic", "real", "llm"], default="all")
     parser.add_argument("--data-dir", type=str, default=None, help="Directory containing FRED and/or LLM CSVs")
     args = parser.parse_args()
