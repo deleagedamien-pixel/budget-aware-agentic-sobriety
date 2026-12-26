@@ -1,24 +1,34 @@
 name: CI
-
 on:
   push:
     branches: [ main ]
   pull_request:
     branches: [ main ]
-
 jobs:
-  test:
+  python:
     runs-on: ubuntu-latest
     strategy:
       matrix:
         python-version: [ "3.10", "3.12" ]
     steps:
       - uses: actions/checkout@v4
-      - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v5
+      - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-      - name: Run unit tests (13 tests, zero dependencies)
-        run: python -m unittest discover -v
-      - name: Run standalone agent example
-        run: python example_agent.py
+      - run: python -m unittest discover -v
+      - run: python conformance/generate_vectors.py --check
+      - run: python example_agent.py
+  elixir:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: "27.2"
+          elixir-version: "1.18.3"
+      - working-directory: ports/elixir
+        run: |
+          mix format --check-formatted
+          mix compile --warnings-as-errors
+          mix test
+          mix run examples/minimal_agent.exs
