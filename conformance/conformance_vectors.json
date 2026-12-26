@@ -1,0 +1,3265 @@
+{
+  "schema_version": "1.0",
+  "controller_version": "v3",
+  "reference": "sobriety_controller.py",
+  "float_tolerance": 1e-12,
+  "config_defaults": {
+    "budget_cap": 95.0,
+    "reserve_ratio": 0.2,
+    "c_action": 1.0,
+    "c_cheap_probe": 0.003,
+    "c_orth_audit": 0.08,
+    "orth_weight": 0.7,
+    "max_crash_budget_hit": 0.0,
+    "use_temporal_cusum": true,
+    "mu_ref": 0.36,
+    "cusum_hi": 0.6,
+    "cusum_max": null,
+    "cusum_lo_ratio": 0.45,
+    "sig_hi_delta": 0.16,
+    "sig_lo_delta": 0.02,
+    "cusum_decay": 0.08,
+    "hyst_steps": 2,
+    "use_orthogonal_verifier": true,
+    "lazy_gating": true,
+    "trigger_sp": null,
+    "trigger_cusum_ratio": 0.65,
+    "heartbeat": 6
+  },
+  "config_validation_cases": [
+    {
+      "name": "budget_cap_zero",
+      "config": {
+        "budget_cap": 0.0
+      },
+      "expect_error": true
+    },
+    {
+      "name": "budget_cap_negative",
+      "config": {
+        "budget_cap": -10.0
+      },
+      "expect_error": true
+    },
+    {
+      "name": "reserve_ratio_negative",
+      "config": {
+        "reserve_ratio": -0.01
+      },
+      "expect_error": true
+    },
+    {
+      "name": "reserve_ratio_one",
+      "config": {
+        "reserve_ratio": 1.0
+      },
+      "expect_error": true
+    },
+    {
+      "name": "reserve_ratio_above_one",
+      "config": {
+        "reserve_ratio": 1.25
+      },
+      "expect_error": true
+    },
+    {
+      "name": "max_crash_budget_hit_negative",
+      "config": {
+        "max_crash_budget_hit": -0.1
+      },
+      "expect_error": true
+    },
+    {
+      "name": "cusum_hi_zero",
+      "config": {
+        "cusum_hi": 0.0
+      },
+      "expect_error": true
+    },
+    {
+      "name": "cusum_hi_negative",
+      "config": {
+        "cusum_hi": -0.5
+      },
+      "expect_error": true
+    },
+    {
+      "name": "cusum_max_below_cusum_hi",
+      "config": {
+        "cusum_hi": 0.6,
+        "cusum_max": 0.5
+      },
+      "expect_error": true
+    },
+    {
+      "name": "heartbeat_zero",
+      "config": {
+        "heartbeat": 0
+      },
+      "expect_error": true
+    },
+    {
+      "name": "heartbeat_negative",
+      "config": {
+        "heartbeat": -2
+      },
+      "expect_error": true
+    },
+    {
+      "name": "hyst_steps_zero",
+      "config": {
+        "hyst_steps": 0
+      },
+      "expect_error": true
+    },
+    {
+      "name": "hyst_steps_negative",
+      "config": {
+        "hyst_steps": -1
+      },
+      "expect_error": true
+    }
+  ],
+  "llm_risk_signals_cases": [
+    {
+      "name": "prob_only_no_verifier",
+      "input": {
+        "gen_confidence": 0.85,
+        "gen_answer": null,
+        "ver_answer": null,
+        "ver_confidence": null,
+        "confidence_scale": null
+      },
+      "expect_error": false,
+      "expected": {
+        "sp": 0.15000000000000002,
+        "so": null
+      }
+    },
+    {
+      "name": "prob_boundary_zero",
+      "input": {
+        "gen_confidence": 0.0,
+        "gen_answer": null,
+        "ver_answer": null,
+        "ver_confidence": null,
+        "confidence_scale": null
+      },
+      "expect_error": false,
+      "expected": {
+        "sp": 1.0,
+        "so": null
+      }
+    },
+    {
+      "name": "prob_boundary_one",
+      "input": {
+        "gen_confidence": 1.0,
+        "gen_answer": null,
+        "ver_answer": null,
+        "ver_confidence": null,
+        "confidence_scale": null
+      },
+      "expect_error": false,
+      "expected": {
+        "sp": 0.0,
+        "so": null
+      }
+    },
+    {
+      "name": "pct_auto_detected",
+      "input": {
+        "gen_confidence": 85.0,
+        "gen_answer": null,
+        "ver_answer": null,
+        "ver_confidence": null,
+        "confidence_scale": null
+      },
+      "expect_error": false,
+      "expected": {
+        "sp": 0.15000000000000002,
+        "so": null
+      }
+    },
+    {
+      "name": "pct_auto_100",
+      "input": {
+        "gen_confidence": 100.0,
+        "gen_answer": null,
+        "ver_answer": null,
+        "ver_confidence": null,
+        "confidence_scale": null
+      },
+      "expect_error": false,
+      "expected": {
+        "sp": 0.0,
+        "so": null
+      }
+    },
+    {
+      "name": "clip_negative_prob",
+      "input": {
+        "gen_confidence": -0.25,
+        "gen_answer": null,
+        "ver_answer": null,
+        "ver_confidence": null,
+        "confidence_scale": null
+      },
+      "expect_error": false,
+      "expected": {
+        "sp": 1.0,
+        "so": null
+      }
+    },
+    {
+      "name": "clip_pct_over_100",
+      "input": {
+        "gen_confidence": 120.0,
+        "gen_answer": null,
+        "ver_answer": null,
+        "ver_confidence": null,
+        "confidence_scale": null
+      },
+      "expect_error": false,
+      "expected": {
+        "sp": 0.0,
+        "so": null
+      }
+    },
+    {
+      "name": "explicit_scale_100_small_value",
+      "input": {
+        "gen_confidence": 0.8,
+        "gen_answer": null,
+        "ver_answer": null,
+        "ver_confidence": null,
+        "confidence_scale": 100.0
+      },
+      "expect_error": false,
+      "expected": {
+        "sp": 0.992,
+        "so": null
+      }
+    },
+    {
+      "name": "explicit_scale_1_clip_high",
+      "input": {
+        "gen_confidence": 1.5,
+        "gen_answer": null,
+        "ver_answer": null,
+        "ver_confidence": null,
+        "confidence_scale": 1.0
+      },
+      "expect_error": false,
+      "expected": {
+        "sp": 0.0,
+        "so": null
+      }
+    },
+    {
+      "name": "agreement_prob",
+      "input": {
+        "gen_confidence": 0.8,
+        "gen_answer": "A",
+        "ver_answer": "A",
+        "ver_confidence": 0.9,
+        "confidence_scale": null
+      },
+      "expect_error": false,
+      "expected": {
+        "sp": 0.19999999999999996,
+        "so": 0.04999999999999999
+      }
+    },
+    {
+      "name": "disagreement_prob",
+      "input": {
+        "gen_confidence": 0.8,
+        "gen_answer": "A",
+        "ver_answer": "B",
+        "ver_confidence": 0.9,
+        "confidence_scale": null
+      },
+      "expect_error": false,
+      "expected": {
+        "sp": 0.19999999999999996,
+        "so": 0.95
+      }
+    },
+    {
+      "name": "agreement_default_ver_conf",
+      "input": {
+        "gen_confidence": 0.7,
+        "gen_answer": "C",
+        "ver_answer": "C",
+        "ver_confidence": null,
+        "confidence_scale": null
+      },
+      "expect_error": false,
+      "expected": {
+        "sp": 0.30000000000000004,
+        "so": 0.09999999999999998
+      }
+    },
+    {
+      "name": "disagreement_default_ver_conf",
+      "input": {
+        "gen_confidence": 0.7,
+        "gen_answer": "C",
+        "ver_answer": "D",
+        "ver_confidence": null,
+        "confidence_scale": null
+      },
+      "expect_error": false,
+      "expected": {
+        "sp": 0.30000000000000004,
+        "so": 0.9
+      }
+    },
+    {
+      "name": "agreement_pct_mixed_scale",
+      "input": {
+        "gen_confidence": 92.0,
+        "gen_answer": "B",
+        "ver_answer": "B",
+        "ver_confidence": 75.0,
+        "confidence_scale": null
+      },
+      "expect_error": false,
+      "expected": {
+        "sp": 0.07999999999999996,
+        "so": 0.125
+      }
+    },
+    {
+      "name": "disagreement_explicit_scale_100",
+      "input": {
+        "gen_confidence": 65.0,
+        "gen_answer": "yes",
+        "ver_answer": "no",
+        "ver_confidence": 40.0,
+        "confidence_scale": 100.0
+      },
+      "expect_error": false,
+      "expected": {
+        "sp": 0.35,
+        "so": 0.7
+      }
+    },
+    {
+      "name": "agreement_gen_answer_none_vs_ver_present",
+      "input": {
+        "gen_confidence": 0.6,
+        "gen_answer": null,
+        "ver_answer": "A",
+        "ver_confidence": 0.8,
+        "confidence_scale": null
+      },
+      "expect_error": false,
+      "expected": {
+        "sp": 0.4,
+        "so": 0.9
+      }
+    },
+    {
+      "name": "invalid_scale_zero",
+      "input": {
+        "gen_confidence": 0.5,
+        "gen_answer": null,
+        "ver_answer": null,
+        "ver_confidence": null,
+        "confidence_scale": 0.0
+      },
+      "expect_error": true,
+      "expected": null
+    },
+    {
+      "name": "invalid_scale_negative",
+      "input": {
+        "gen_confidence": 0.5,
+        "gen_answer": null,
+        "ver_answer": null,
+        "ver_confidence": null,
+        "confidence_scale": -10.0
+      },
+      "expect_error": true,
+      "expected": null
+    }
+  ],
+  "screen_operating_envelope_cases": [
+    {
+      "name": "valid_three_invariants",
+      "input": {
+        "auroc_prim": 0.82,
+        "error_corr": 0.18,
+        "has_temporal_drift": true,
+        "min_auroc_for_lazy": 0.7,
+        "max_error_corr": 0.5
+      },
+      "expected": {
+        "status": "THREE_INVARIANTS_VALID",
+        "use_orthogonal_verifier": true,
+        "lazy_gating_allowed": true,
+        "use_temporal_cusum": true,
+        "auroc_prim": 0.82,
+        "error_corr": 0.18,
+        "controller_flags": {
+          "use_orthogonal_verifier": true,
+          "lazy_gating": true,
+          "use_temporal_cusum": true
+        },
+        "rationale": "Operating envelope satisfied (AUROC=0.820 >= 0.70, rho=+0.180 < 0.50, non-stationary regime)."
+      }
+    },
+    {
+      "name": "valid_exact_boundaries",
+      "input": {
+        "auroc_prim": 0.7,
+        "error_corr": 0.499,
+        "has_temporal_drift": true,
+        "min_auroc_for_lazy": 0.7,
+        "max_error_corr": 0.5
+      },
+      "expected": {
+        "status": "THREE_INVARIANTS_VALID",
+        "use_orthogonal_verifier": true,
+        "lazy_gating_allowed": true,
+        "use_temporal_cusum": true,
+        "auroc_prim": 0.7,
+        "error_corr": 0.499,
+        "controller_flags": {
+          "use_orthogonal_verifier": true,
+          "lazy_gating": true,
+          "use_temporal_cusum": true
+        },
+        "rationale": "Operating envelope satisfied (AUROC=0.700 >= 0.70, rho=+0.499 < 0.50, non-stationary regime)."
+      }
+    },
+    {
+      "name": "weak_primary_full_audit",
+      "input": {
+        "auroc_prim": 0.582,
+        "error_corr": 0.198,
+        "has_temporal_drift": true,
+        "min_auroc_for_lazy": 0.7,
+        "max_error_corr": 0.5
+      },
+      "expected": {
+        "status": "USE_FULL_ORTHOGONAL_AUDIT",
+        "use_orthogonal_verifier": true,
+        "lazy_gating_allowed": false,
+        "use_temporal_cusum": true,
+        "auroc_prim": 0.582,
+        "error_corr": 0.198,
+        "controller_flags": {
+          "use_orthogonal_verifier": true,
+          "lazy_gating": false,
+          "use_temporal_cusum": true
+        },
+        "rationale": "Primary probe discrimination too weak (AUROC=0.582 < 0.70); orthogonal verifier is low-correlation (rho=+0.198). Disable lazy gating."
+      }
+    },
+    {
+      "name": "weak_primary_no_drift",
+      "input": {
+        "auroc_prim": 0.6,
+        "error_corr": 0.1,
+        "has_temporal_drift": false,
+        "min_auroc_for_lazy": 0.7,
+        "max_error_corr": 0.5
+      },
+      "expected": {
+        "status": "USE_FULL_ORTHOGONAL_AUDIT",
+        "use_orthogonal_verifier": true,
+        "lazy_gating_allowed": false,
+        "use_temporal_cusum": false,
+        "auroc_prim": 0.6,
+        "error_corr": 0.1,
+        "controller_flags": {
+          "use_orthogonal_verifier": true,
+          "lazy_gating": false,
+          "use_temporal_cusum": false
+        },
+        "rationale": "Primary probe discrimination too weak (AUROC=0.600 < 0.70); orthogonal verifier is low-correlation (rho=+0.100). Disable lazy gating."
+      }
+    },
+    {
+      "name": "correlated_verifier_exact_boundary",
+      "input": {
+        "auroc_prim": 0.85,
+        "error_corr": 0.5,
+        "has_temporal_drift": true,
+        "min_auroc_for_lazy": 0.7,
+        "max_error_corr": 0.5
+      },
+      "expected": {
+        "status": "VERIFIER_CORRELATED_USE_PRIMARY_OR_ORACLE",
+        "use_orthogonal_verifier": false,
+        "lazy_gating_allowed": false,
+        "use_temporal_cusum": true,
+        "auroc_prim": 0.85,
+        "error_corr": 0.5,
+        "controller_flags": {
+          "use_orthogonal_verifier": false,
+          "lazy_gating": false,
+          "use_temporal_cusum": true
+        },
+        "rationale": "Verifier error correlation too high (rho=+0.500 >= 0.50); disabling external orthogonal audit. Use primary signal only or a deterministic non-LLM oracle."
+      }
+    },
+    {
+      "name": "correlated_verifier_and_weak_primary",
+      "input": {
+        "auroc_prim": 0.55,
+        "error_corr": 0.65,
+        "has_temporal_drift": true,
+        "min_auroc_for_lazy": 0.7,
+        "max_error_corr": 0.5
+      },
+      "expected": {
+        "status": "VERIFIER_CORRELATED_USE_PRIMARY_OR_ORACLE",
+        "use_orthogonal_verifier": false,
+        "lazy_gating_allowed": false,
+        "use_temporal_cusum": true,
+        "auroc_prim": 0.55,
+        "error_corr": 0.65,
+        "controller_flags": {
+          "use_orthogonal_verifier": false,
+          "lazy_gating": false,
+          "use_temporal_cusum": true
+        },
+        "rationale": "Verifier error correlation too high (rho=+0.650 >= 0.50); disabling external orthogonal audit. Primary probe is also weak (AUROC < threshold): use a deterministic non-LLM oracle."
+      }
+    },
+    {
+      "name": "correlated_verifier_no_drift",
+      "input": {
+        "auroc_prim": 0.85,
+        "error_corr": 0.6,
+        "has_temporal_drift": false,
+        "min_auroc_for_lazy": 0.7,
+        "max_error_corr": 0.5
+      },
+      "expected": {
+        "status": "VERIFIER_CORRELATED_USE_PRIMARY_OR_ORACLE",
+        "use_orthogonal_verifier": false,
+        "lazy_gating_allowed": false,
+        "use_temporal_cusum": false,
+        "auroc_prim": 0.85,
+        "error_corr": 0.6,
+        "controller_flags": {
+          "use_orthogonal_verifier": false,
+          "lazy_gating": false,
+          "use_temporal_cusum": false
+        },
+        "rationale": "Verifier error correlation too high (rho=+0.600 >= 0.50); disabling external orthogonal audit. Use primary signal only or a deterministic non-LLM oracle."
+      }
+    },
+    {
+      "name": "stateless_iid_stream",
+      "input": {
+        "auroc_prim": 0.8,
+        "error_corr": 0.2,
+        "has_temporal_drift": false,
+        "min_auroc_for_lazy": 0.7,
+        "max_error_corr": 0.5
+      },
+      "expected": {
+        "status": "USE_STATELESS_SELECTIVE_PREDICTION",
+        "use_orthogonal_verifier": true,
+        "lazy_gating_allowed": true,
+        "use_temporal_cusum": false,
+        "auroc_prim": 0.8,
+        "error_corr": 0.2,
+        "controller_flags": {
+          "use_orthogonal_verifier": true,
+          "lazy_gating": true,
+          "use_temporal_cusum": false
+        },
+        "rationale": "Stream is stationary/i.i.d. without temporal drift; stateless selective prediction avoids unnecessary hysteresis drag."
+      }
+    },
+    {
+      "name": "custom_thresholds_trigger_full_audit",
+      "input": {
+        "auroc_prim": 0.72,
+        "error_corr": 0.35,
+        "has_temporal_drift": true,
+        "min_auroc_for_lazy": 0.75,
+        "max_error_corr": 0.4
+      },
+      "expected": {
+        "status": "USE_FULL_ORTHOGONAL_AUDIT",
+        "use_orthogonal_verifier": true,
+        "lazy_gating_allowed": false,
+        "use_temporal_cusum": true,
+        "auroc_prim": 0.72,
+        "error_corr": 0.35,
+        "controller_flags": {
+          "use_orthogonal_verifier": true,
+          "lazy_gating": false,
+          "use_temporal_cusum": true
+        },
+        "rationale": "Primary probe discrimination too weak (AUROC=0.720 < 0.75); orthogonal verifier is low-correlation (rho=+0.350). Disable lazy gating."
+      }
+    },
+    {
+      "name": "custom_thresholds_trigger_correlated",
+      "input": {
+        "auroc_prim": 0.8,
+        "error_corr": 0.4,
+        "has_temporal_drift": true,
+        "min_auroc_for_lazy": 0.75,
+        "max_error_corr": 0.4
+      },
+      "expected": {
+        "status": "VERIFIER_CORRELATED_USE_PRIMARY_OR_ORACLE",
+        "use_orthogonal_verifier": false,
+        "lazy_gating_allowed": false,
+        "use_temporal_cusum": true,
+        "auroc_prim": 0.8,
+        "error_corr": 0.4,
+        "controller_flags": {
+          "use_orthogonal_verifier": false,
+          "lazy_gating": false,
+          "use_temporal_cusum": true
+        },
+        "rationale": "Verifier error correlation too high (rho=+0.400 >= 0.40); disabling external orthogonal audit. Use primary signal only or a deterministic non-LLM oracle."
+      }
+    }
+  ],
+  "controller_scenarios": [
+    {
+      "name": "nominal_lazy_gating_heartbeat_and_act_cost",
+      "description": "Tests heartbeat at step 0 and 6, sp > trigger_sp audit, cusum trigger audit, fusion weight 0.70, and custom act_cost.",
+      "config": {
+        "budget_cap": 95.0,
+        "reserve_ratio": 0.2,
+        "mu_ref": 0.36,
+        "cusum_hi": 0.6,
+        "heartbeat": 6,
+        "lazy_gating": true
+      },
+      "initial_status": {
+        "step_count": 0,
+        "active_steps": 0,
+        "audit_steps": 0,
+        "budget": 95.0,
+        "reserve_floor": 19.0,
+        "reserve_intact": true,
+        "reserve_breached": false,
+        "cusum": 0.0,
+        "alert_active": false,
+        "halted": false,
+        "crash_bankrupt": false
+      },
+      "events": [
+        {
+          "op": "step",
+          "sp": 0.15,
+          "so": 0.2,
+          "act_cost": null,
+          "expected_should_audit": true,
+          "expected_decision": {
+            "action": "ACT",
+            "reliable": true,
+            "did_audit": true,
+            "ctrl_cost": 0.08,
+            "signal": 0.185,
+            "cusum": 0.0,
+            "budget_remaining": 93.92,
+            "reason": "nominal"
+          },
+          "expected_status": {
+            "step_count": 1,
+            "active_steps": 1,
+            "audit_steps": 1,
+            "budget": 93.92,
+            "reserve_floor": 19.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.0,
+            "alert_active": false,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "step",
+          "sp": 0.15,
+          "so": null,
+          "act_cost": null,
+          "expected_should_audit": false,
+          "expected_decision": {
+            "action": "ACT",
+            "reliable": true,
+            "did_audit": false,
+            "ctrl_cost": 0.003,
+            "signal": 0.15,
+            "cusum": 0.0,
+            "budget_remaining": 92.917,
+            "reason": "nominal"
+          },
+          "expected_status": {
+            "step_count": 2,
+            "active_steps": 2,
+            "audit_steps": 1,
+            "budget": 92.917,
+            "reserve_floor": 19.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.0,
+            "alert_active": false,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "step",
+          "sp": 0.45,
+          "so": 0.3,
+          "act_cost": null,
+          "expected_should_audit": true,
+          "expected_decision": {
+            "action": "ACT",
+            "reliable": true,
+            "did_audit": true,
+            "ctrl_cost": 0.08,
+            "signal": 0.34500000000000003,
+            "cusum": 0.0,
+            "budget_remaining": 91.837,
+            "reason": "nominal"
+          },
+          "expected_status": {
+            "step_count": 3,
+            "active_steps": 3,
+            "audit_steps": 2,
+            "budget": 91.837,
+            "reserve_floor": 19.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.0,
+            "alert_active": false,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "step",
+          "sp": 0.41,
+          "so": null,
+          "act_cost": 2.5,
+          "expected_should_audit": false,
+          "expected_decision": {
+            "action": "ACT",
+            "reliable": true,
+            "did_audit": false,
+            "ctrl_cost": 0.003,
+            "signal": 0.41,
+            "cusum": 0.04999999999999999,
+            "budget_remaining": 89.334,
+            "reason": "nominal"
+          },
+          "expected_status": {
+            "step_count": 4,
+            "active_steps": 4,
+            "audit_steps": 2,
+            "budget": 89.334,
+            "reserve_floor": 19.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.04999999999999999,
+            "alert_active": false,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "step",
+          "sp": 0.42,
+          "so": null,
+          "act_cost": null,
+          "expected_should_audit": false,
+          "expected_decision": {
+            "action": "ACT",
+            "reliable": true,
+            "did_audit": false,
+            "ctrl_cost": 0.003,
+            "signal": 0.42,
+            "cusum": 0.10999999999999999,
+            "budget_remaining": 88.331,
+            "reason": "nominal"
+          },
+          "expected_status": {
+            "step_count": 5,
+            "active_steps": 5,
+            "audit_steps": 2,
+            "budget": 88.331,
+            "reserve_floor": 19.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.10999999999999999,
+            "alert_active": false,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "step",
+          "sp": 0.2,
+          "so": null,
+          "act_cost": null,
+          "expected_should_audit": false,
+          "expected_decision": {
+            "action": "ACT",
+            "reliable": true,
+            "did_audit": false,
+            "ctrl_cost": 0.003,
+            "signal": 0.2,
+            "cusum": 0.0,
+            "budget_remaining": 87.328,
+            "reason": "nominal"
+          },
+          "expected_status": {
+            "step_count": 6,
+            "active_steps": 6,
+            "audit_steps": 2,
+            "budget": 87.328,
+            "reserve_floor": 19.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.0,
+            "alert_active": false,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "step",
+          "sp": 0.2,
+          "so": 0.75,
+          "act_cost": null,
+          "expected_should_audit": true,
+          "expected_decision": {
+            "action": "ABSTAIN",
+            "reliable": false,
+            "did_audit": true,
+            "ctrl_cost": 0.08,
+            "signal": 0.585,
+            "cusum": 0.14499999999999996,
+            "budget_remaining": 87.248,
+            "reason": "drift_or_anomaly_alert"
+          },
+          "expected_status": {
+            "step_count": 7,
+            "active_steps": 6,
+            "audit_steps": 3,
+            "budget": 87.248,
+            "reserve_floor": 19.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.14499999999999996,
+            "alert_active": true,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "step",
+          "sp": 0.2,
+          "so": 0.1,
+          "act_cost": null,
+          "expected_should_audit": true,
+          "expected_decision": {
+            "action": "ABSTAIN",
+            "reliable": false,
+            "did_audit": true,
+            "ctrl_cost": 0.08,
+            "signal": 0.13,
+            "cusum": 0.0,
+            "budget_remaining": 87.168,
+            "reason": "drift_or_anomaly_alert"
+          },
+          "expected_status": {
+            "step_count": 8,
+            "active_steps": 6,
+            "audit_steps": 4,
+            "budget": 87.168,
+            "reserve_floor": 19.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.0,
+            "alert_active": true,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "slow_drift_and_alert_parsimony",
+      "description": "Tests cusum > trigger_cusum_ratio * cusum_hi trigger, slow-drift alert entry, audit suppression during alert while sp > trigger_sp, and heartbeat audit during alert.",
+      "config": {
+        "budget_cap": 95.0,
+        "reserve_ratio": 0.2,
+        "mu_ref": 0.3,
+        "cusum_hi": 0.4,
+        "sig_hi_delta": 0.3,
+        "heartbeat": 6,
+        "lazy_gating": true
+      },
+      "initial_status": {
+        "step_count": 0,
+        "active_steps": 0,
+        "audit_steps": 0,
+        "budget": 95.0,
+        "reserve_floor": 19.0,
+        "reserve_intact": true,
+        "reserve_breached": false,
+        "cusum": 0.0,
+        "alert_active": false,
+        "halted": false,
+        "crash_bankrupt": false
+      },
+      "events": [
+        {
+          "op": "step",
+          "sp": 0.35,
+          "so": 0.45,
+          "act_cost": null,
+          "expected_should_audit": true,
+          "expected_decision": {
+            "action": "ACT",
+            "reliable": true,
+            "did_audit": true,
+            "ctrl_cost": 0.08,
+            "signal": 0.42000000000000004,
+            "cusum": 0.12000000000000005,
+            "budget_remaining": 93.92,
+            "reason": "nominal"
+          },
+          "expected_status": {
+            "step_count": 1,
+            "active_steps": 1,
+            "audit_steps": 1,
+            "budget": 93.92,
+            "reserve_floor": 19.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.12000000000000005,
+            "alert_active": false,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "step",
+          "sp": 0.45,
+          "so": 0.5,
+          "act_cost": null,
+          "expected_should_audit": true,
+          "expected_decision": {
+            "action": "ACT",
+            "reliable": true,
+            "did_audit": true,
+            "ctrl_cost": 0.08,
+            "signal": 0.485,
+            "cusum": 0.30500000000000005,
+            "budget_remaining": 92.84,
+            "reason": "nominal"
+          },
+          "expected_status": {
+            "step_count": 2,
+            "active_steps": 2,
+            "audit_steps": 2,
+            "budget": 92.84,
+            "reserve_floor": 19.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.30500000000000005,
+            "alert_active": false,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "step",
+          "sp": 0.32,
+          "so": 0.45,
+          "act_cost": null,
+          "expected_should_audit": true,
+          "expected_decision": {
+            "action": "ABSTAIN",
+            "reliable": false,
+            "did_audit": true,
+            "ctrl_cost": 0.08,
+            "signal": 0.41100000000000003,
+            "cusum": 0.32,
+            "budget_remaining": 92.76,
+            "reason": "drift_or_anomaly_alert"
+          },
+          "expected_status": {
+            "step_count": 3,
+            "active_steps": 2,
+            "audit_steps": 3,
+            "budget": 92.76,
+            "reserve_floor": 19.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.32,
+            "alert_active": true,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "step",
+          "sp": 0.8,
+          "so": null,
+          "act_cost": null,
+          "expected_should_audit": false,
+          "expected_decision": {
+            "action": "ABSTAIN",
+            "reliable": false,
+            "did_audit": false,
+            "ctrl_cost": 0.003,
+            "signal": 0.8,
+            "cusum": 0.32,
+            "budget_remaining": 92.757,
+            "reason": "drift_or_anomaly_alert"
+          },
+          "expected_status": {
+            "step_count": 4,
+            "active_steps": 2,
+            "audit_steps": 3,
+            "budget": 92.757,
+            "reserve_floor": 19.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.32,
+            "alert_active": true,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "step",
+          "sp": 0.8,
+          "so": null,
+          "act_cost": null,
+          "expected_should_audit": false,
+          "expected_decision": {
+            "action": "ABSTAIN",
+            "reliable": false,
+            "did_audit": false,
+            "ctrl_cost": 0.003,
+            "signal": 0.8,
+            "cusum": 0.32,
+            "budget_remaining": 92.754,
+            "reason": "drift_or_anomaly_alert"
+          },
+          "expected_status": {
+            "step_count": 5,
+            "active_steps": 2,
+            "audit_steps": 3,
+            "budget": 92.754,
+            "reserve_floor": 19.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.32,
+            "alert_active": true,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "step",
+          "sp": 0.8,
+          "so": null,
+          "act_cost": null,
+          "expected_should_audit": false,
+          "expected_decision": {
+            "action": "ABSTAIN",
+            "reliable": false,
+            "did_audit": false,
+            "ctrl_cost": 0.003,
+            "signal": 0.8,
+            "cusum": 0.32,
+            "budget_remaining": 92.751,
+            "reason": "drift_or_anomaly_alert"
+          },
+          "expected_status": {
+            "step_count": 6,
+            "active_steps": 2,
+            "audit_steps": 3,
+            "budget": 92.751,
+            "reserve_floor": 19.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.32,
+            "alert_active": true,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "step",
+          "sp": 0.8,
+          "so": 0.8,
+          "act_cost": null,
+          "expected_should_audit": true,
+          "expected_decision": {
+            "action": "ABSTAIN",
+            "reliable": false,
+            "did_audit": true,
+            "ctrl_cost": 0.08,
+            "signal": 0.8,
+            "cusum": 0.32,
+            "budget_remaining": 92.671,
+            "reason": "drift_or_anomaly_alert"
+          },
+          "expected_status": {
+            "step_count": 7,
+            "active_steps": 2,
+            "audit_steps": 4,
+            "budget": 92.671,
+            "reserve_floor": 19.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.32,
+            "alert_active": true,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "step",
+          "sp": 0.15,
+          "so": 0.1,
+          "act_cost": null,
+          "expected_should_audit": true,
+          "expected_decision": {
+            "action": "ABSTAIN",
+            "reliable": false,
+            "did_audit": true,
+            "ctrl_cost": 0.08,
+            "signal": 0.11499999999999999,
+            "cusum": 0.05500000000000001,
+            "budget_remaining": 92.59100000000001,
+            "reason": "drift_or_anomaly_alert"
+          },
+          "expected_status": {
+            "step_count": 8,
+            "active_steps": 2,
+            "audit_steps": 5,
+            "budget": 92.59100000000001,
+            "reserve_floor": 19.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.05500000000000001,
+            "alert_active": true,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "anti_windup_and_two_step_hysteresis",
+      "description": "15 crisis steps clamp CUSUM at cusum_max=cusum_hi; verifies 2-step hysteresis recovery and streak reset on spike.",
+      "config": {
+        "budget_cap": 200.0,
+        "reserve_ratio": 0.0,
+        "mu_ref": 0.36,
+        "cusum_hi": 0.6,
+        "hyst_steps": 2,
+        "lazy_gating": false
+      },
+      "initial_status": {
+        "step_count": 0,
+        "active_steps": 0,
+        "audit_steps": 0,
+        "budget": 200.0,
+        "reserve_floor": 0.0,
+        "reserve_intact": true,
+        "reserve_breached": false,
+        "cusum": 0.0,
+        "alert_active": false,
+        "halted": false,
+        "crash_bankrupt": false
+      },
+      "events": [
+        {
+          "op": "step",
+          "sp": 0.9,
+          "so": 0.9,
+          "act_cost": null,
+          "expected_should_audit": true,
+          "expected_decision": {
+            "action": "ABSTAIN",
+            "reliable": false,
+            "did_audit": true,
+            "ctrl_cost": 0.08,
+            "signal": 0.9000000000000001,
+            "cusum": 0.46000000000000013,
+            "budget_remaining": 199.92,
+            "reason": "drift_or_anomaly_alert"
+          },
+          "expected_status": {
+            "step_count": 1,
+            "active_steps": 0,
+            "audit_steps": 1,
+            "budget": 199.92,
+            "reserve_floor": 0.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.46000000000000013,
+            "alert_active": true,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "step",
+          "sp": 0.9,
+          "so": 0.9,
+          "act_cost": null,
+          "expected_should_audit": true,
+          "expected_decision": {
+            "action": "ABSTAIN",
+            "reliable": false,
+            "did_audit": true,
+            "ctrl_cost": 0.08,
+            "signal": 0.9000000000000001,
+            "cusum": 0.52,
+            "budget_remaining": 199.83999999999997,
+            "reason": "drift_or_anomaly_alert"
+          },
+          "expected_status": {
+            "step_count": 2,
+            "active_steps": 0,
+            "audit_steps": 2,
+            "budget": 199.83999999999997,
+            "reserve_floor": 0.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.52,
+            "alert_active": true,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "step",
+          "sp": 0.9,
+          "so": 0.9,
+          "act_cost": null,
+          "expected_should_audit": true,
+          "expected_decision": {
+            "action": "ABSTAIN",
+            "reliable": false,
+            "did_audit": true,
+            "ctrl_cost": 0.08,
+            "signal": 0.9000000000000001,
+            "cusum": 0.52,
+            "budget_remaining": 199.75999999999996,
+            "reason": "drift_or_anomaly_alert"
+          },
+          "expected_status": {
+            "step_count": 3,
+            "active_steps": 0,
+            "audit_steps": 3,
+            "budget": 199.75999999999996,
+            "reserve_floor": 0.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.52,
+            "alert_active": true,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "step",
+          "sp": 0.9,
+          "so": 0.9,
+          "act_cost": null,
+          "expected_should_audit": true,
+          "expected_decision": {
+            "action": "ABSTAIN",
+            "reliable": false,
+            "did_audit": true,
+            "ctrl_cost": 0.08,
+            "signal": 0.9000000000000001,
+            "cusum": 0.52,
+            "budget_remaining": 199.67999999999995,
+            "reason": "drift_or_anomaly_alert"
+          },
+          "expected_status": {
+            "step_count": 4,
+            "active_steps": 0,
+            "audit_steps": 4,
+            "budget": 199.67999999999995,
+            "reserve_floor": 0.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.52,
+            "alert_active": true,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "step",
+          "sp": 0.9,
+          "so": 0.9,
+          "act_cost": null,
+          "expected_should_audit": true,
+          "expected_decision": {
+            "action": "ABSTAIN",
+            "reliable": false,
+            "did_audit": true,
+            "ctrl_cost": 0.08,
+            "signal": 0.9000000000000001,
+            "cusum": 0.52,
+            "budget_remaining": 199.59999999999994,
+            "reason": "drift_or_anomaly_alert"
+          },
+          "expected_status": {
+            "step_count": 5,
+            "active_steps": 0,
+            "audit_steps": 5,
+            "budget": 199.59999999999994,
+            "reserve_floor": 0.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.52,
+            "alert_active": true,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "step",
+          "sp": 0.9,
+          "so": 0.9,
+          "act_cost": null,
+          "expected_should_audit": true,
+          "expected_decision": {
+            "action": "ABSTAIN",
+            "reliable": false,
+            "did_audit": true,
+            "ctrl_cost": 0.08,
+            "signal": 0.9000000000000001,
+            "cusum": 0.52,
+            "budget_remaining": 199.51999999999992,
+            "reason": "drift_or_anomaly_alert"
+          },
+          "expected_status": {
+            "step_count": 6,
+            "active_steps": 0,
+            "audit_steps": 6,
+            "budget": 199.51999999999992,
+            "reserve_floor": 0.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.52,
+            "alert_active": true,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "step",
+          "sp": 0.9,
+          "so": 0.9,
+          "act_cost": null,
+          "expected_should_audit": true,
+          "expected_decision": {
+            "action": "ABSTAIN",
+            "reliable": false,
+            "did_audit": true,
+            "ctrl_cost": 0.08,
+            "signal": 0.9000000000000001,
+            "cusum": 0.52,
+            "budget_remaining": 199.4399999999999,
+            "reason": "drift_or_anomaly_alert"
+          },
+          "expected_status": {
+            "step_count": 7,
+            "active_steps": 0,
+            "audit_steps": 7,
+            "budget": 199.4399999999999,
+            "reserve_floor": 0.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.52,
+            "alert_active": true,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "step",
+          "sp": 0.9,
+          "so": 0.9,
+          "act_cost": null,
+          "expected_should_audit": true,
+          "expected_decision": {
+            "action": "ABSTAIN",
+            "reliable": false,
+            "did_audit": true,
+            "ctrl_cost": 0.08,
+            "signal": 0.9000000000000001,
+            "cusum": 0.52,
+            "budget_remaining": 199.3599999999999,
+            "reason": "drift_or_anomaly_alert"
+          },
+          "expected_status": {
+            "step_count": 8,
+            "active_steps": 0,
+            "audit_steps": 8,
+            "budget": 199.3599999999999,
+            "reserve_floor": 0.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.52,
+            "alert_active": true,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "step",
+          "sp": 0.9,
+          "so": 0.9,
+          "act_cost": null,
+          "expected_should_audit": true,
+          "expected_decision": {
+            "action": "ABSTAIN",
+            "reliable": false,
+            "did_audit": true,
+            "ctrl_cost": 0.08,
+            "signal": 0.9000000000000001,
+            "cusum": 0.52,
+            "budget_remaining": 199.2799999999999,
+            "reason": "drift_or_anomaly_alert"
+          },
+          "expected_status": {
+            "step_count": 9,
+            "active_steps": 0,
+            "audit_steps": 9,
+            "budget": 199.2799999999999,
+            "reserve_floor": 0.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.52,
+            "alert_active": true,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "step",
+          "sp": 0.9,
+          "so": 0.9,
+          "act_cost": null,
+          "expected_should_audit": true,
+          "expected_decision": {
+            "action": "ABSTAIN",
+            "reliable": false,
+            "did_audit": true,
+            "ctrl_cost": 0.08,
+            "signal": 0.9000000000000001,
+            "cusum": 0.52,
+            "budget_remaining": 199.19999999999987,
+            "reason": "drift_or_anomaly_alert"
+          },
+          "expected_status": {
+            "step_count": 10,
+            "active_steps": 0,
+            "audit_steps": 10,
+            "budget": 199.19999999999987,
+            "reserve_floor": 0.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.52,
+            "alert_active": true,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "step",
+          "sp": 0.9,
+          "so": 0.9,
+          "act_cost": null,
+          "expected_should_audit": true,
+          "expected_decision": {
+            "action": "ABSTAIN",
+            "reliable": false,
+            "did_audit": true,
+            "ctrl_cost": 0.08,
+            "signal": 0.9000000000000001,
+            "cusum": 0.52,
+            "budget_remaining": 199.11999999999986,
+            "reason": "drift_or_anomaly_alert"
+          },
+          "expected_status": {
+            "step_count": 11,
+            "active_steps": 0,
+            "audit_steps": 11,
+            "budget": 199.11999999999986,
+            "reserve_floor": 0.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.52,
+            "alert_active": true,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "step",
+          "sp": 0.9,
+          "so": 0.9,
+          "act_cost": null,
+          "expected_should_audit": true,
+          "expected_decision": {
+            "action": "ABSTAIN",
+            "reliable": false,
+            "did_audit": true,
+            "ctrl_cost": 0.08,
+            "signal": 0.9000000000000001,
+            "cusum": 0.52,
+            "budget_remaining": 199.03999999999985,
+            "reason": "drift_or_anomaly_alert"
+          },
+          "expected_status": {
+            "step_count": 12,
+            "active_steps": 0,
+            "audit_steps": 12,
+            "budget": 199.03999999999985,
+            "reserve_floor": 0.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.52,
+            "alert_active": true,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "step",
+          "sp": 0.9,
+          "so": 0.9,
+          "act_cost": null,
+          "expected_should_audit": true,
+          "expected_decision": {
+            "action": "ABSTAIN",
+            "reliable": false,
+            "did_audit": true,
+            "ctrl_cost": 0.08,
+            "signal": 0.9000000000000001,
+            "cusum": 0.52,
+            "budget_remaining": 198.95999999999984,
+            "reason": "drift_or_anomaly_alert"
+          },
+          "expected_status": {
+            "step_count": 13,
+            "active_steps": 0,
+            "audit_steps": 13,
+            "budget": 198.95999999999984,
+            "reserve_floor": 0.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.52,
+            "alert_active": true,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "step",
+          "sp": 0.9,
+          "so": 0.9,
+          "act_cost": null,
+          "expected_should_audit": true,
+          "expected_decision": {
+            "action": "ABSTAIN",
+            "reliable": false,
+            "did_audit": true,
+            "ctrl_cost": 0.08,
+            "signal": 0.9000000000000001,
+            "cusum": 0.52,
+            "budget_remaining": 198.87999999999982,
+            "reason": "drift_or_anomaly_alert"
+          },
+          "expected_status": {
+            "step_count": 14,
+            "active_steps": 0,
+            "audit_steps": 14,
+            "budget": 198.87999999999982,
+            "reserve_floor": 0.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.52,
+            "alert_active": true,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "step",
+          "sp": 0.9,
+          "so": 0.9,
+          "act_cost": null,
+          "expected_should_audit": true,
+          "expected_decision": {
+            "action": "ABSTAIN",
+            "reliable": false,
+            "did_audit": true,
+            "ctrl_cost": 0.08,
+            "signal": 0.9000000000000001,
+            "cusum": 0.52,
+            "budget_remaining": 198.7999999999998,
+            "reason": "drift_or_anomaly_alert"
+          },
+          "expected_status": {
+            "step_count": 15,
+            "active_steps": 0,
+            "audit_steps": 15,
+            "budget": 198.7999999999998,
+            "reserve_floor": 0.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.52,
+            "alert_active": true,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "step",
+          "sp": 0.1,
+          "so": 0.1,
+          "act_cost": null,
+          "expected_should_audit": true,
+          "expected_decision": {
+            "action": "ABSTAIN",
+            "reliable": false,
+            "did_audit": true,
+            "ctrl_cost": 0.08,
+            "signal": 0.1,
+            "cusum": 0.18,
+            "budget_remaining": 198.7199999999998,
+            "reason": "drift_or_anomaly_alert"
+          },
+          "expected_status": {
+            "step_count": 16,
+            "active_steps": 0,
+            "audit_steps": 16,
+            "budget": 198.7199999999998,
+            "reserve_floor": 0.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.18,
+            "alert_active": true,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "step",
+          "sp": 0.45,
+          "so": 0.45,
+          "act_cost": null,
+          "expected_should_audit": true,
+          "expected_decision": {
+            "action": "ABSTAIN",
+            "reliable": false,
+            "did_audit": true,
+            "ctrl_cost": 0.08,
+            "signal": 0.45000000000000007,
+            "cusum": 0.19000000000000006,
+            "budget_remaining": 198.6399999999998,
+            "reason": "drift_or_anomaly_alert"
+          },
+          "expected_status": {
+            "step_count": 17,
+            "active_steps": 0,
+            "audit_steps": 17,
+            "budget": 198.6399999999998,
+            "reserve_floor": 0.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.19000000000000006,
+            "alert_active": true,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "step",
+          "sp": 0.1,
+          "so": 0.1,
+          "act_cost": null,
+          "expected_should_audit": true,
+          "expected_decision": {
+            "action": "ABSTAIN",
+            "reliable": false,
+            "did_audit": true,
+            "ctrl_cost": 0.08,
+            "signal": 0.1,
+            "cusum": 0.0,
+            "budget_remaining": 198.55999999999977,
+            "reason": "drift_or_anomaly_alert"
+          },
+          "expected_status": {
+            "step_count": 18,
+            "active_steps": 0,
+            "audit_steps": 18,
+            "budget": 198.55999999999977,
+            "reserve_floor": 0.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.0,
+            "alert_active": true,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "step",
+          "sp": 0.1,
+          "so": 0.1,
+          "act_cost": null,
+          "expected_should_audit": true,
+          "expected_decision": {
+            "action": "ACT",
+            "reliable": true,
+            "did_audit": true,
+            "ctrl_cost": 0.08,
+            "signal": 0.1,
+            "cusum": 0.0,
+            "budget_remaining": 197.47999999999976,
+            "reason": "nominal"
+          },
+          "expected_status": {
+            "step_count": 19,
+            "active_steps": 1,
+            "audit_steps": 19,
+            "budget": 197.47999999999976,
+            "reserve_floor": 0.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.0,
+            "alert_active": false,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "custom_cusum_max_and_sig_lo_floor",
+      "description": "Tests explicit cusum_max > cusum_hi slowing recovery and sig_lo=max(0.05, mu_ref - sig_lo_delta) floor.",
+      "config": {
+        "budget_cap": 100.0,
+        "reserve_ratio": 0.0,
+        "mu_ref": 0.06,
+        "sig_lo_delta": 0.02,
+        "sig_hi_delta": 0.16,
+        "cusum_hi": 0.2,
+        "cusum_max": 0.5,
+        "cusum_decay": 0.08,
+        "hyst_steps": 2,
+        "lazy_gating": false
+      },
+      "initial_status": {
+        "step_count": 0,
+        "active_steps": 0,
+        "audit_steps": 0,
+        "budget": 100.0,
+        "reserve_floor": 0.0,
+        "reserve_intact": true,
+        "reserve_breached": false,
+        "cusum": 0.0,
+        "alert_active": false,
+        "halted": false,
+        "crash_bankrupt": false
+      },
+      "events": [
+        {
+          "op": "step",
+          "sp": 0.6,
+          "so": 0.6,
+          "act_cost": null,
+          "expected_should_audit": true,
+          "expected_decision": {
+            "action": "ABSTAIN",
+            "reliable": false,
+            "did_audit": true,
+            "ctrl_cost": 0.08,
+            "signal": 0.6,
+            "cusum": 0.42,
+            "budget_remaining": 99.92,
+            "reason": "drift_or_anomaly_alert"
+          },
+          "expected_status": {
+            "step_count": 1,
+            "active_steps": 0,
+            "audit_steps": 1,
+            "budget": 99.92,
+            "reserve_floor": 0.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.42,
+            "alert_active": true,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "step",
+          "sp": 0.6,
+          "so": 0.6,
+          "act_cost": null,
+          "expected_should_audit": true,
+          "expected_decision": {
+            "action": "ABSTAIN",
+            "reliable": false,
+            "did_audit": true,
+            "ctrl_cost": 0.08,
+            "signal": 0.6,
+            "cusum": 0.42,
+            "budget_remaining": 99.84,
+            "reason": "drift_or_anomaly_alert"
+          },
+          "expected_status": {
+            "step_count": 2,
+            "active_steps": 0,
+            "audit_steps": 2,
+            "budget": 99.84,
+            "reserve_floor": 0.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.42,
+            "alert_active": true,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "step",
+          "sp": 0.045,
+          "so": 0.045,
+          "act_cost": null,
+          "expected_should_audit": true,
+          "expected_decision": {
+            "action": "ABSTAIN",
+            "reliable": false,
+            "did_audit": true,
+            "ctrl_cost": 0.08,
+            "signal": 0.045,
+            "cusum": 0.32499999999999996,
+            "budget_remaining": 99.76,
+            "reason": "drift_or_anomaly_alert"
+          },
+          "expected_status": {
+            "step_count": 3,
+            "active_steps": 0,
+            "audit_steps": 3,
+            "budget": 99.76,
+            "reserve_floor": 0.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.32499999999999996,
+            "alert_active": true,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "step",
+          "sp": 0.045,
+          "so": 0.045,
+          "act_cost": null,
+          "expected_should_audit": true,
+          "expected_decision": {
+            "action": "ABSTAIN",
+            "reliable": false,
+            "did_audit": true,
+            "ctrl_cost": 0.08,
+            "signal": 0.045,
+            "cusum": 0.22999999999999993,
+            "budget_remaining": 99.68,
+            "reason": "drift_or_anomaly_alert"
+          },
+          "expected_status": {
+            "step_count": 4,
+            "active_steps": 0,
+            "audit_steps": 4,
+            "budget": 99.68,
+            "reserve_floor": 0.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.22999999999999993,
+            "alert_active": true,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "step",
+          "sp": 0.045,
+          "so": 0.045,
+          "act_cost": null,
+          "expected_should_audit": true,
+          "expected_decision": {
+            "action": "ABSTAIN",
+            "reliable": false,
+            "did_audit": true,
+            "ctrl_cost": 0.08,
+            "signal": 0.045,
+            "cusum": 0.1349999999999999,
+            "budget_remaining": 99.60000000000001,
+            "reason": "drift_or_anomaly_alert"
+          },
+          "expected_status": {
+            "step_count": 5,
+            "active_steps": 0,
+            "audit_steps": 5,
+            "budget": 99.60000000000001,
+            "reserve_floor": 0.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.1349999999999999,
+            "alert_active": true,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "step",
+          "sp": 0.045,
+          "so": 0.045,
+          "act_cost": null,
+          "expected_should_audit": true,
+          "expected_decision": {
+            "action": "ABSTAIN",
+            "reliable": false,
+            "did_audit": true,
+            "ctrl_cost": 0.08,
+            "signal": 0.045,
+            "cusum": 0.0399999999999999,
+            "budget_remaining": 99.52000000000001,
+            "reason": "drift_or_anomaly_alert"
+          },
+          "expected_status": {
+            "step_count": 6,
+            "active_steps": 0,
+            "audit_steps": 6,
+            "budget": 99.52000000000001,
+            "reserve_floor": 0.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.0399999999999999,
+            "alert_active": true,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "step",
+          "sp": 0.045,
+          "so": 0.045,
+          "act_cost": null,
+          "expected_should_audit": true,
+          "expected_decision": {
+            "action": "ABSTAIN",
+            "reliable": false,
+            "did_audit": true,
+            "ctrl_cost": 0.08,
+            "signal": 0.045,
+            "cusum": 0.0,
+            "budget_remaining": 99.44000000000001,
+            "reason": "drift_or_anomaly_alert"
+          },
+          "expected_status": {
+            "step_count": 7,
+            "active_steps": 0,
+            "audit_steps": 7,
+            "budget": 99.44000000000001,
+            "reserve_floor": 0.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.0,
+            "alert_active": true,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "step",
+          "sp": 0.045,
+          "so": 0.045,
+          "act_cost": null,
+          "expected_should_audit": true,
+          "expected_decision": {
+            "action": "ACT",
+            "reliable": true,
+            "did_audit": true,
+            "ctrl_cost": 0.08,
+            "signal": 0.045,
+            "cusum": 0.0,
+            "budget_remaining": 98.36000000000001,
+            "reason": "nominal"
+          },
+          "expected_status": {
+            "step_count": 8,
+            "active_steps": 1,
+            "audit_steps": 8,
+            "budget": 98.36000000000001,
+            "reserve_floor": 0.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.0,
+            "alert_active": false,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "reserve_floor_bounded_crashes_halt_and_reset",
+      "description": "Provisions max_crash_budget_hit before ACT; halts with reserve_floor_protected, stays already_halted, then resets cleanly.",
+      "config": {
+        "budget_cap": 20.0,
+        "reserve_ratio": 0.2,
+        "c_action": 1.0,
+        "c_cheap_probe": 0.003,
+        "c_orth_audit": 0.08,
+        "max_crash_budget_hit": 4.0,
+        "lazy_gating": false
+      },
+      "initial_status": {
+        "step_count": 0,
+        "active_steps": 0,
+        "audit_steps": 0,
+        "budget": 20.0,
+        "reserve_floor": 4.0,
+        "reserve_intact": true,
+        "reserve_breached": false,
+        "cusum": 0.0,
+        "alert_active": false,
+        "halted": false,
+        "crash_bankrupt": false
+      },
+      "events": [
+        {
+          "op": "step",
+          "sp": 0.1,
+          "so": 0.1,
+          "act_cost": null,
+          "expected_should_audit": true,
+          "expected_decision": {
+            "action": "ACT",
+            "reliable": true,
+            "did_audit": true,
+            "ctrl_cost": 0.08,
+            "signal": 0.1,
+            "cusum": 0.0,
+            "budget_remaining": 18.92,
+            "reason": "nominal"
+          },
+          "expected_status": {
+            "step_count": 1,
+            "active_steps": 1,
+            "audit_steps": 1,
+            "budget": 18.92,
+            "reserve_floor": 4.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.0,
+            "alert_active": false,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "record_outcome",
+          "is_crash": true,
+          "crash_budget_hit": 4.0,
+          "expected_status": {
+            "step_count": 1,
+            "active_steps": 1,
+            "audit_steps": 1,
+            "budget": 14.920000000000002,
+            "reserve_floor": 4.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.0,
+            "alert_active": false,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "step",
+          "sp": 0.1,
+          "so": 0.1,
+          "act_cost": null,
+          "expected_should_audit": true,
+          "expected_decision": {
+            "action": "ACT",
+            "reliable": true,
+            "did_audit": true,
+            "ctrl_cost": 0.08,
+            "signal": 0.1,
+            "cusum": 0.0,
+            "budget_remaining": 13.840000000000002,
+            "reason": "nominal"
+          },
+          "expected_status": {
+            "step_count": 2,
+            "active_steps": 2,
+            "audit_steps": 2,
+            "budget": 13.840000000000002,
+            "reserve_floor": 4.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.0,
+            "alert_active": false,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "record_outcome",
+          "is_crash": true,
+          "crash_budget_hit": 4.0,
+          "expected_status": {
+            "step_count": 2,
+            "active_steps": 2,
+            "audit_steps": 2,
+            "budget": 9.840000000000002,
+            "reserve_floor": 4.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.0,
+            "alert_active": false,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "step",
+          "sp": 0.1,
+          "so": 0.1,
+          "act_cost": null,
+          "expected_should_audit": true,
+          "expected_decision": {
+            "action": "ACT",
+            "reliable": true,
+            "did_audit": true,
+            "ctrl_cost": 0.08,
+            "signal": 0.1,
+            "cusum": 0.0,
+            "budget_remaining": 8.760000000000002,
+            "reason": "nominal"
+          },
+          "expected_status": {
+            "step_count": 3,
+            "active_steps": 3,
+            "audit_steps": 3,
+            "budget": 8.760000000000002,
+            "reserve_floor": 4.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.0,
+            "alert_active": false,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "record_outcome",
+          "is_crash": true,
+          "crash_budget_hit": 4.0,
+          "expected_status": {
+            "step_count": 3,
+            "active_steps": 3,
+            "audit_steps": 3,
+            "budget": 4.760000000000002,
+            "reserve_floor": 4.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.0,
+            "alert_active": false,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "step",
+          "sp": 0.1,
+          "so": 0.1,
+          "act_cost": null,
+          "expected_should_audit": true,
+          "expected_decision": {
+            "action": "HALT",
+            "reliable": false,
+            "did_audit": false,
+            "ctrl_cost": 0.0,
+            "signal": 0.1,
+            "cusum": 0.0,
+            "budget_remaining": 4.760000000000002,
+            "reason": "reserve_floor_protected"
+          },
+          "expected_status": {
+            "step_count": 4,
+            "active_steps": 3,
+            "audit_steps": 3,
+            "budget": 4.760000000000002,
+            "reserve_floor": 4.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.0,
+            "alert_active": false,
+            "halted": true,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "step",
+          "sp": 0.1,
+          "so": null,
+          "act_cost": null,
+          "expected_should_audit": false,
+          "expected_decision": {
+            "action": "HALT",
+            "reliable": false,
+            "did_audit": false,
+            "ctrl_cost": 0.0,
+            "signal": 0.1,
+            "cusum": 0.0,
+            "budget_remaining": 4.760000000000002,
+            "reason": "already_halted"
+          },
+          "expected_status": {
+            "step_count": 5,
+            "active_steps": 3,
+            "audit_steps": 3,
+            "budget": 4.760000000000002,
+            "reserve_floor": 4.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.0,
+            "alert_active": false,
+            "halted": true,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "reset",
+          "expected_status": {
+            "step_count": 0,
+            "active_steps": 0,
+            "audit_steps": 0,
+            "budget": 20.0,
+            "reserve_floor": 4.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.0,
+            "alert_active": false,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "step",
+          "sp": 0.1,
+          "so": 0.1,
+          "act_cost": null,
+          "expected_should_audit": true,
+          "expected_decision": {
+            "action": "ACT",
+            "reliable": true,
+            "did_audit": true,
+            "ctrl_cost": 0.08,
+            "signal": 0.1,
+            "cusum": 0.0,
+            "budget_remaining": 18.92,
+            "reason": "nominal"
+          },
+          "expected_status": {
+            "step_count": 1,
+            "active_steps": 1,
+            "audit_steps": 1,
+            "budget": 18.92,
+            "reserve_floor": 4.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.0,
+            "alert_active": false,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "reserve_floor_abstain_protection",
+      "description": "ABSTAIN near reserve_floor succeeds once then HALTs with reserve_floor_protected instead of crossing floor.",
+      "config": {
+        "budget_cap": 10.0,
+        "reserve_ratio": 0.99,
+        "c_orth_audit": 0.08,
+        "mu_ref": 0.2,
+        "cusum_hi": 0.3,
+        "lazy_gating": false
+      },
+      "initial_status": {
+        "step_count": 0,
+        "active_steps": 0,
+        "audit_steps": 0,
+        "budget": 10.0,
+        "reserve_floor": 9.9,
+        "reserve_intact": true,
+        "reserve_breached": false,
+        "cusum": 0.0,
+        "alert_active": false,
+        "halted": false,
+        "crash_bankrupt": false
+      },
+      "events": [
+        {
+          "op": "step",
+          "sp": 0.9,
+          "so": 0.9,
+          "act_cost": null,
+          "expected_should_audit": true,
+          "expected_decision": {
+            "action": "ABSTAIN",
+            "reliable": false,
+            "did_audit": true,
+            "ctrl_cost": 0.08,
+            "signal": 0.9000000000000001,
+            "cusum": 0.21999999999999997,
+            "budget_remaining": 9.92,
+            "reason": "drift_or_anomaly_alert"
+          },
+          "expected_status": {
+            "step_count": 1,
+            "active_steps": 0,
+            "audit_steps": 1,
+            "budget": 9.92,
+            "reserve_floor": 9.9,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.21999999999999997,
+            "alert_active": true,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "step",
+          "sp": 0.9,
+          "so": 0.9,
+          "act_cost": null,
+          "expected_should_audit": true,
+          "expected_decision": {
+            "action": "HALT",
+            "reliable": false,
+            "did_audit": false,
+            "ctrl_cost": 0.0,
+            "signal": 0.9000000000000001,
+            "cusum": 0.3,
+            "budget_remaining": 9.92,
+            "reason": "reserve_floor_protected"
+          },
+          "expected_status": {
+            "step_count": 2,
+            "active_steps": 0,
+            "audit_steps": 1,
+            "budget": 9.92,
+            "reserve_floor": 9.9,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.3,
+            "alert_active": true,
+            "halted": true,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "step",
+          "sp": 0.9,
+          "so": null,
+          "act_cost": null,
+          "expected_should_audit": false,
+          "expected_decision": {
+            "action": "HALT",
+            "reliable": false,
+            "did_audit": false,
+            "ctrl_cost": 0.0,
+            "signal": 0.9,
+            "cusum": 0.3,
+            "budget_remaining": 9.92,
+            "reason": "already_halted"
+          },
+          "expected_status": {
+            "step_count": 3,
+            "active_steps": 0,
+            "audit_steps": 1,
+            "budget": 9.92,
+            "reserve_floor": 9.9,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.3,
+            "alert_active": true,
+            "halted": true,
+            "crash_bankrupt": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "reserve_floor_exact_reached",
+      "description": "Lands exactly on reserve_floor after ACT, triggering reserve_floor_reached on the following step.",
+      "config": {
+        "budget_cap": 10.0,
+        "reserve_ratio": 0.5,
+        "c_action": 4.997,
+        "c_cheap_probe": 0.003,
+        "use_orthogonal_verifier": false
+      },
+      "initial_status": {
+        "step_count": 0,
+        "active_steps": 0,
+        "audit_steps": 0,
+        "budget": 10.0,
+        "reserve_floor": 5.0,
+        "reserve_intact": true,
+        "reserve_breached": false,
+        "cusum": 0.0,
+        "alert_active": false,
+        "halted": false,
+        "crash_bankrupt": false
+      },
+      "events": [
+        {
+          "op": "step",
+          "sp": 0.1,
+          "so": null,
+          "act_cost": null,
+          "expected_should_audit": false,
+          "expected_decision": {
+            "action": "ACT",
+            "reliable": true,
+            "did_audit": false,
+            "ctrl_cost": 0.003,
+            "signal": 0.1,
+            "cusum": 0.0,
+            "budget_remaining": 5.0,
+            "reason": "nominal"
+          },
+          "expected_status": {
+            "step_count": 1,
+            "active_steps": 1,
+            "audit_steps": 0,
+            "budget": 5.0,
+            "reserve_floor": 5.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.0,
+            "alert_active": false,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "step",
+          "sp": 0.1,
+          "so": null,
+          "act_cost": null,
+          "expected_should_audit": false,
+          "expected_decision": {
+            "action": "HALT",
+            "reliable": false,
+            "did_audit": false,
+            "ctrl_cost": 0.0,
+            "signal": 0.1,
+            "cusum": 0.0,
+            "budget_remaining": 5.0,
+            "reason": "reserve_floor_reached"
+          },
+          "expected_status": {
+            "step_count": 2,
+            "active_steps": 1,
+            "audit_steps": 0,
+            "budget": 5.0,
+            "reserve_floor": 5.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.0,
+            "alert_active": false,
+            "halted": true,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "step",
+          "sp": 0.1,
+          "so": null,
+          "act_cost": null,
+          "expected_should_audit": false,
+          "expected_decision": {
+            "action": "HALT",
+            "reliable": false,
+            "did_audit": false,
+            "ctrl_cost": 0.0,
+            "signal": 0.1,
+            "cusum": 0.0,
+            "budget_remaining": 5.0,
+            "reason": "already_halted"
+          },
+          "expected_status": {
+            "step_count": 3,
+            "active_steps": 1,
+            "audit_steps": 0,
+            "budget": 5.0,
+            "reserve_floor": 5.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.0,
+            "alert_active": false,
+            "halted": true,
+            "crash_bankrupt": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "unmodeled_crash_breach_and_bankruptcy",
+      "description": "Verifies honest recording of unmodeled crashes exceeding max_crash_budget_hit (reserve_breached) and exceeding remaining budget (crash_bankrupt, budget clamped to 0.0).",
+      "config": {
+        "budget_cap": 10.0,
+        "reserve_ratio": 0.2,
+        "c_action": 1.0,
+        "max_crash_budget_hit": 1.0,
+        "use_orthogonal_verifier": false
+      },
+      "initial_status": {
+        "step_count": 0,
+        "active_steps": 0,
+        "audit_steps": 0,
+        "budget": 10.0,
+        "reserve_floor": 2.0,
+        "reserve_intact": true,
+        "reserve_breached": false,
+        "cusum": 0.0,
+        "alert_active": false,
+        "halted": false,
+        "crash_bankrupt": false
+      },
+      "events": [
+        {
+          "op": "step",
+          "sp": 0.1,
+          "so": null,
+          "act_cost": null,
+          "expected_should_audit": false,
+          "expected_decision": {
+            "action": "ACT",
+            "reliable": true,
+            "did_audit": false,
+            "ctrl_cost": 0.003,
+            "signal": 0.1,
+            "cusum": 0.0,
+            "budget_remaining": 8.997,
+            "reason": "nominal"
+          },
+          "expected_status": {
+            "step_count": 1,
+            "active_steps": 1,
+            "audit_steps": 0,
+            "budget": 8.997,
+            "reserve_floor": 2.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.0,
+            "alert_active": false,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "record_outcome",
+          "is_crash": true,
+          "crash_budget_hit": 7.5,
+          "expected_status": {
+            "step_count": 1,
+            "active_steps": 1,
+            "audit_steps": 0,
+            "budget": 1.4969999999999999,
+            "reserve_floor": 2.0,
+            "reserve_intact": false,
+            "reserve_breached": true,
+            "cusum": 0.0,
+            "alert_active": false,
+            "halted": true,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "step",
+          "sp": 0.1,
+          "so": null,
+          "act_cost": null,
+          "expected_should_audit": false,
+          "expected_decision": {
+            "action": "HALT",
+            "reliable": false,
+            "did_audit": false,
+            "ctrl_cost": 0.0,
+            "signal": 0.1,
+            "cusum": 0.0,
+            "budget_remaining": 1.4969999999999999,
+            "reason": "already_halted"
+          },
+          "expected_status": {
+            "step_count": 2,
+            "active_steps": 1,
+            "audit_steps": 0,
+            "budget": 1.4969999999999999,
+            "reserve_floor": 2.0,
+            "reserve_intact": false,
+            "reserve_breached": true,
+            "cusum": 0.0,
+            "alert_active": false,
+            "halted": true,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "reset",
+          "expected_status": {
+            "step_count": 0,
+            "active_steps": 0,
+            "audit_steps": 0,
+            "budget": 10.0,
+            "reserve_floor": 2.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.0,
+            "alert_active": false,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "step",
+          "sp": 0.1,
+          "so": null,
+          "act_cost": null,
+          "expected_should_audit": false,
+          "expected_decision": {
+            "action": "ACT",
+            "reliable": true,
+            "did_audit": false,
+            "ctrl_cost": 0.003,
+            "signal": 0.1,
+            "cusum": 0.0,
+            "budget_remaining": 8.997,
+            "reason": "nominal"
+          },
+          "expected_status": {
+            "step_count": 1,
+            "active_steps": 1,
+            "audit_steps": 0,
+            "budget": 8.997,
+            "reserve_floor": 2.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.0,
+            "alert_active": false,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "record_outcome",
+          "is_crash": true,
+          "crash_budget_hit": 12.0,
+          "expected_status": {
+            "step_count": 1,
+            "active_steps": 1,
+            "audit_steps": 0,
+            "budget": 0.0,
+            "reserve_floor": 2.0,
+            "reserve_intact": false,
+            "reserve_breached": true,
+            "cusum": 0.0,
+            "alert_active": false,
+            "halted": true,
+            "crash_bankrupt": true
+          }
+        },
+        {
+          "op": "step",
+          "sp": 0.1,
+          "so": null,
+          "act_cost": null,
+          "expected_should_audit": false,
+          "expected_decision": {
+            "action": "HALT",
+            "reliable": false,
+            "did_audit": false,
+            "ctrl_cost": 0.0,
+            "signal": 0.1,
+            "cusum": 0.0,
+            "budget_remaining": 0.0,
+            "reason": "already_halted"
+          },
+          "expected_status": {
+            "step_count": 2,
+            "active_steps": 1,
+            "audit_steps": 0,
+            "budget": 0.0,
+            "reserve_floor": 2.0,
+            "reserve_intact": false,
+            "reserve_breached": true,
+            "cusum": 0.0,
+            "alert_active": false,
+            "halted": true,
+            "crash_bankrupt": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "no_reserve_budget_exhausted_and_noop_outcomes",
+      "description": "Tests budget_exhausted on ACT when reserve_ratio=0.0 and no-op record_outcome calls.",
+      "config": {
+        "budget_cap": 2.05,
+        "reserve_ratio": 0.0,
+        "c_action": 1.0,
+        "c_cheap_probe": 0.003,
+        "c_orth_audit": 0.08,
+        "lazy_gating": false
+      },
+      "initial_status": {
+        "step_count": 0,
+        "active_steps": 0,
+        "audit_steps": 0,
+        "budget": 2.05,
+        "reserve_floor": 0.0,
+        "reserve_intact": true,
+        "reserve_breached": false,
+        "cusum": 0.0,
+        "alert_active": false,
+        "halted": false,
+        "crash_bankrupt": false
+      },
+      "events": [
+        {
+          "op": "step",
+          "sp": 0.1,
+          "so": 0.1,
+          "act_cost": null,
+          "expected_should_audit": true,
+          "expected_decision": {
+            "action": "ACT",
+            "reliable": true,
+            "did_audit": true,
+            "ctrl_cost": 0.08,
+            "signal": 0.1,
+            "cusum": 0.0,
+            "budget_remaining": 0.9699999999999998,
+            "reason": "nominal"
+          },
+          "expected_status": {
+            "step_count": 1,
+            "active_steps": 1,
+            "audit_steps": 1,
+            "budget": 0.9699999999999998,
+            "reserve_floor": 0.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.0,
+            "alert_active": false,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "record_outcome",
+          "is_crash": false,
+          "crash_budget_hit": 5.0,
+          "expected_status": {
+            "step_count": 1,
+            "active_steps": 1,
+            "audit_steps": 1,
+            "budget": 0.9699999999999998,
+            "reserve_floor": 0.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.0,
+            "alert_active": false,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "record_outcome",
+          "is_crash": true,
+          "crash_budget_hit": 0.0,
+          "expected_status": {
+            "step_count": 1,
+            "active_steps": 1,
+            "audit_steps": 1,
+            "budget": 0.9699999999999998,
+            "reserve_floor": 0.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.0,
+            "alert_active": false,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "step",
+          "sp": 0.1,
+          "so": 0.1,
+          "act_cost": null,
+          "expected_should_audit": true,
+          "expected_decision": {
+            "action": "HALT",
+            "reliable": false,
+            "did_audit": false,
+            "ctrl_cost": 0.0,
+            "signal": 0.1,
+            "cusum": 0.0,
+            "budget_remaining": 0.9699999999999998,
+            "reason": "budget_exhausted"
+          },
+          "expected_status": {
+            "step_count": 2,
+            "active_steps": 1,
+            "audit_steps": 1,
+            "budget": 0.9699999999999998,
+            "reserve_floor": 0.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.0,
+            "alert_active": false,
+            "halted": true,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "step",
+          "sp": 0.1,
+          "so": null,
+          "act_cost": null,
+          "expected_should_audit": false,
+          "expected_decision": {
+            "action": "HALT",
+            "reliable": false,
+            "did_audit": false,
+            "ctrl_cost": 0.0,
+            "signal": 0.1,
+            "cusum": 0.0,
+            "budget_remaining": 0.9699999999999998,
+            "reason": "already_halted"
+          },
+          "expected_status": {
+            "step_count": 3,
+            "active_steps": 1,
+            "audit_steps": 1,
+            "budget": 0.9699999999999998,
+            "reserve_floor": 0.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.0,
+            "alert_active": false,
+            "halted": true,
+            "crash_bankrupt": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "no_reserve_insufficient_for_ctrl_on_abstain",
+      "description": "Tests budget_insufficient_for_ctrl when an ABSTAIN audit cost exceeds remaining budget.",
+      "config": {
+        "budget_cap": 0.05,
+        "reserve_ratio": 0.0,
+        "c_orth_audit": 0.08,
+        "lazy_gating": false
+      },
+      "initial_status": {
+        "step_count": 0,
+        "active_steps": 0,
+        "audit_steps": 0,
+        "budget": 0.05,
+        "reserve_floor": 0.0,
+        "reserve_intact": true,
+        "reserve_breached": false,
+        "cusum": 0.0,
+        "alert_active": false,
+        "halted": false,
+        "crash_bankrupt": false
+      },
+      "events": [
+        {
+          "op": "step",
+          "sp": 0.9,
+          "so": 0.9,
+          "act_cost": null,
+          "expected_should_audit": true,
+          "expected_decision": {
+            "action": "HALT",
+            "reliable": false,
+            "did_audit": false,
+            "ctrl_cost": 0.0,
+            "signal": 0.9000000000000001,
+            "cusum": 0.5400000000000001,
+            "budget_remaining": 0.05,
+            "reason": "budget_insufficient_for_ctrl"
+          },
+          "expected_status": {
+            "step_count": 1,
+            "active_steps": 0,
+            "audit_steps": 0,
+            "budget": 0.05,
+            "reserve_floor": 0.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.5400000000000001,
+            "alert_active": true,
+            "halted": true,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "step",
+          "sp": 0.1,
+          "so": null,
+          "act_cost": null,
+          "expected_should_audit": false,
+          "expected_decision": {
+            "action": "HALT",
+            "reliable": false,
+            "did_audit": false,
+            "ctrl_cost": 0.0,
+            "signal": 0.1,
+            "cusum": 0.5400000000000001,
+            "budget_remaining": 0.05,
+            "reason": "already_halted"
+          },
+          "expected_status": {
+            "step_count": 2,
+            "active_steps": 0,
+            "audit_steps": 0,
+            "budget": 0.05,
+            "reserve_floor": 0.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.5400000000000001,
+            "alert_active": true,
+            "halted": true,
+            "crash_bankrupt": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "verifier_disabled_and_missing_so_error",
+      "description": "Tests use_orthogonal_verifier=False (0 audits) and verifies missing `so` raises an error without mutating state.",
+      "config": {
+        "budget_cap": 50.0,
+        "reserve_ratio": 0.2,
+        "use_orthogonal_verifier": false,
+        "lazy_gating": false
+      },
+      "initial_status": {
+        "step_count": 0,
+        "active_steps": 0,
+        "audit_steps": 0,
+        "budget": 50.0,
+        "reserve_floor": 10.0,
+        "reserve_intact": true,
+        "reserve_breached": false,
+        "cusum": 0.0,
+        "alert_active": false,
+        "halted": false,
+        "crash_bankrupt": false
+      },
+      "events": [
+        {
+          "op": "step",
+          "sp": 0.1,
+          "so": null,
+          "act_cost": null,
+          "expected_should_audit": false,
+          "expected_decision": {
+            "action": "ACT",
+            "reliable": true,
+            "did_audit": false,
+            "ctrl_cost": 0.003,
+            "signal": 0.1,
+            "cusum": 0.0,
+            "budget_remaining": 48.997,
+            "reason": "nominal"
+          },
+          "expected_status": {
+            "step_count": 1,
+            "active_steps": 1,
+            "audit_steps": 0,
+            "budget": 48.997,
+            "reserve_floor": 10.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.0,
+            "alert_active": false,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "step",
+          "sp": 0.85,
+          "so": null,
+          "act_cost": null,
+          "expected_should_audit": false,
+          "expected_decision": {
+            "action": "ABSTAIN",
+            "reliable": false,
+            "did_audit": false,
+            "ctrl_cost": 0.003,
+            "signal": 0.85,
+            "cusum": 0.41,
+            "budget_remaining": 48.994,
+            "reason": "drift_or_anomaly_alert"
+          },
+          "expected_status": {
+            "step_count": 2,
+            "active_steps": 1,
+            "audit_steps": 0,
+            "budget": 48.994,
+            "reserve_floor": 10.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.41,
+            "alert_active": true,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "step",
+          "sp": 0.1,
+          "so": null,
+          "act_cost": null,
+          "expected_should_audit": false,
+          "expected_decision": {
+            "action": "ABSTAIN",
+            "reliable": false,
+            "did_audit": false,
+            "ctrl_cost": 0.003,
+            "signal": 0.1,
+            "cusum": 0.06999999999999997,
+            "budget_remaining": 48.991,
+            "reason": "drift_or_anomaly_alert"
+          },
+          "expected_status": {
+            "step_count": 3,
+            "active_steps": 1,
+            "audit_steps": 0,
+            "budget": 48.991,
+            "reserve_floor": 10.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.06999999999999997,
+            "alert_active": true,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "step",
+          "sp": 0.1,
+          "so": null,
+          "act_cost": null,
+          "expected_should_audit": false,
+          "expected_decision": {
+            "action": "ACT",
+            "reliable": true,
+            "did_audit": false,
+            "ctrl_cost": 0.003,
+            "signal": 0.1,
+            "cusum": 0.0,
+            "budget_remaining": 47.988,
+            "reason": "nominal"
+          },
+          "expected_status": {
+            "step_count": 4,
+            "active_steps": 2,
+            "audit_steps": 0,
+            "budget": 47.988,
+            "reserve_floor": 10.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.0,
+            "alert_active": false,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "full_audit_missing_so_error_and_stateless_iid",
+      "description": "Tests stateless mode (use_temporal_cusum=False) with full audit and missing-so error handling.",
+      "config": {
+        "budget_cap": 50.0,
+        "reserve_ratio": 0.2,
+        "use_orthogonal_verifier": true,
+        "lazy_gating": false,
+        "use_temporal_cusum": false,
+        "mu_ref": 0.36,
+        "sig_hi_delta": 0.16
+      },
+      "initial_status": {
+        "step_count": 0,
+        "active_steps": 0,
+        "audit_steps": 0,
+        "budget": 50.0,
+        "reserve_floor": 10.0,
+        "reserve_intact": true,
+        "reserve_breached": false,
+        "cusum": 0.0,
+        "alert_active": false,
+        "halted": false,
+        "crash_bankrupt": false
+      },
+      "events": [
+        {
+          "op": "decide_missing_so",
+          "sp": 0.1,
+          "expected_should_audit": true,
+          "expect_error": true,
+          "expected_status": {
+            "step_count": 0,
+            "active_steps": 0,
+            "audit_steps": 0,
+            "budget": 50.0,
+            "reserve_floor": 10.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.0,
+            "alert_active": false,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "step",
+          "sp": 0.9,
+          "so": 0.9,
+          "act_cost": null,
+          "expected_should_audit": true,
+          "expected_decision": {
+            "action": "ABSTAIN",
+            "reliable": false,
+            "did_audit": true,
+            "ctrl_cost": 0.08,
+            "signal": 0.9000000000000001,
+            "cusum": 0.0,
+            "budget_remaining": 49.92,
+            "reason": "drift_or_anomaly_alert"
+          },
+          "expected_status": {
+            "step_count": 1,
+            "active_steps": 0,
+            "audit_steps": 1,
+            "budget": 49.92,
+            "reserve_floor": 10.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.0,
+            "alert_active": false,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "step",
+          "sp": 0.1,
+          "so": 0.1,
+          "act_cost": null,
+          "expected_should_audit": true,
+          "expected_decision": {
+            "action": "ACT",
+            "reliable": true,
+            "did_audit": true,
+            "ctrl_cost": 0.08,
+            "signal": 0.1,
+            "cusum": 0.0,
+            "budget_remaining": 48.84,
+            "reason": "nominal"
+          },
+          "expected_status": {
+            "step_count": 2,
+            "active_steps": 1,
+            "audit_steps": 2,
+            "budget": 48.84,
+            "reserve_floor": 10.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.0,
+            "alert_active": false,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        },
+        {
+          "op": "step",
+          "sp": 0.52,
+          "so": 0.52,
+          "act_cost": null,
+          "expected_should_audit": true,
+          "expected_decision": {
+            "action": "ABSTAIN",
+            "reliable": false,
+            "did_audit": true,
+            "ctrl_cost": 0.08,
+            "signal": 0.52,
+            "cusum": 0.0,
+            "budget_remaining": 48.760000000000005,
+            "reason": "drift_or_anomaly_alert"
+          },
+          "expected_status": {
+            "step_count": 3,
+            "active_steps": 1,
+            "audit_steps": 3,
+            "budget": 48.760000000000005,
+            "reserve_floor": 10.0,
+            "reserve_intact": true,
+            "reserve_breached": false,
+            "cusum": 0.0,
+            "alert_active": false,
+            "halted": false,
+            "crash_bankrupt": false
+          }
+        }
+      ]
+    }
+  ]
+}
